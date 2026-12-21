@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="id" class="light scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LocalKit — Alat Dokumen, PDF Studio &amp; Generator Pas Foto</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            mirai: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#5b6bf0',
+              600: '#4a5ae0',
+              700: '#3f4cc8',
+            },
+            canvas: {
+              light: '#f7f8fc',
+              dark: '#0e1117',
+            },
+            surface: {
+              dark: '#161a23',
+            },
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="font-sans bg-canvas-light text-slate-800 dark:bg-canvas-dark dark:text-slate-100 transition-colors duration-200 antialiased min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- =========================================================
+       STICKY NAVBAR (3 Halaman Utama + Mobile Drawer + Theme Toggle)
+       ========================================================= -->
+  <header class="sticky top-0 z-40 w-full bg-white/85 dark:bg-surface-dark/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 transition-colors">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+
+      <!-- Brand -->
+      <a href="#top" class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white shrink-0">
+        Local<span class="text-mirai-500">Kit</span>
+      </a>
+
+      <!-- Desktop Navigation (3 Halaman Utama) -->
+      <nav class="hidden md:flex items-center gap-1.5">
+        <a
+          href="pdf_studio_all_in_one.html"
+          class="px-3.5 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-mirai-600 dark:hover:text-mirai-200 hover:bg-mirai-50/70 dark:hover:bg-mirai-500/15 transition-colors"
+        >
+          Konversi Dokumen
+        </a>
+        <a
+          href="pdf_studio.html"
+          class="px-3.5 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-mirai-600 dark:hover:text-mirai-200 hover:bg-mirai-50/70 dark:hover:bg-mirai-500/15 transition-colors"
+        >
+          PDF Studio
+        </a>
+        <a
+          href="pas_foto_generator.html"
+          class="px-3.5 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-mirai-600 dark:hover:text-mirai-200 hover:bg-mirai-50/70 dark:hover:bg-mirai-500/15 transition-colors"
+        >
+          Generator Pas Foto
+        </a>
+      </nav>
+
+      <!-- Right Actions: Theme Toggle + Mobile Menu Button -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          id="themeToggle"
+          type="button"
+          title="Ganti Tema"
+          class="w-10 h-10 sm:w-9 sm:h-9 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-canvas-dark text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+        >
+          <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+          </svg>
+          <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+          </svg>
+        </button>
+
+        <!-- Mobile Hamburger -->
+        <button
+          id="mobileMenuBtn"
+          type="button"
+          aria-label="Buka Menu"
+          class="md:hidden w-10 h-10 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-canvas-dark text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"
+        >
+          <svg id="iconMenuOpen" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+          <svg id="iconMenuClose" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Dropdown Menu -->
+    <div id="mobileMenu" class="hidden md:hidden border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-surface-dark px-4 py-3 space-y-1.5 shadow-lg">
+      <a href="pdf_studio_all_in_one.html" class="flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-mirai-50 dark:hover:bg-mirai-500/15 hover:text-mirai-600 dark:hover:text-mirai-200 transition-colors">
+        <span>Konversi Dokumen</span>
+        <span class="text-xs text-slate-400">→</span>
+      </a>
+      <a href="pdf_studio.html" class="flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-mirai-50 dark:hover:bg-mirai-500/15 hover:text-mirai-600 dark:hover:text-mirai-200 transition-colors">
+        <span>PDF Studio</span>
+        <span class="text-xs text-slate-400">→</span>
+      </a>
+      <a href="pas_foto_generator.html" class="flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-mirai-50 dark:hover:bg-mirai-500/15 hover:text-mirai-600 dark:hover:text-mirai-200 transition-colors">
+        <span>Generator Pas Foto</span>
+        <span class="text-xs text-slate-400">→</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       MAIN CONTENT
+       ========================================================= -->
+  <main id="top" class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6">
+
+    <!-- HERO SECTION -->
+    <section class="pt-12 sm:pt-16 pb-10 sm:pb-14 text-center max-w-3xl mx-auto">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-mirai-50 dark:bg-mirai-500/15 border border-mirai-200/70 dark:border-mirai-500/30 text-mirai-600 dark:text-mirai-200 text-xs font-semibold mb-5">
+        <span class="w-1.5 h-1.5 rounded-full bg-mirai-500"></span>
+        <span>3 Workspace Terpadu • Cepat, Gratis &amp; Tanpa Ribet</span>
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15] mb-4">
+        Semua Alat Dokumen &amp; Pas Foto, <span class="bg-gradient-to-r from-mirai-600 to-mirai-500 bg-clip-text text-transparent">Dalam Satu Tempat</span>
+      </h1>
+
+      <p class="text-sm sm:text-base text-slate-500 dark:text-slate-400 leading-relaxed max-w-xl mx-auto mb-8">
+        Tidak perlu berpindah puluhan halaman. Konversi format file, kelola dokumen PDF secara menyeluruh, hingga buat pas foto A4 siap cetak langsung dari browser Anda.
+      </p>
+
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+        <a
+          href="#pilih-alat"
+          class="w-full sm:w-auto h-11 px-6 rounded-xl bg-mirai-500 hover:bg-mirai-600 text-white text-sm font-semibold shadow-sm shadow-mirai-500/25 flex items-center justify-center gap-2 transition-colors"
+        >
+          <span>Mulai Pilih Alat</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </a>
+        <a
+          href="pdf_studio.html"
+          class="w-full sm:w-auto h-11 px-6 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+        >
+          <span>Buka PDF Studio</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         3 MAIN WORKSPACE CARDS
+         ========================================================= -->
+    <section id="pilih-alat" class="pb-14 sm:pb-20 scroll-mt-24">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
+
+        <!-- CARD 1: KONVERSI DOKUMEN -->
+        <a
+          href="pdf_studio_all_in_one.html"
+          class="group bg-white dark:bg-surface-dark border border-slate-200/80 dark:border-slate-800 hover:border-mirai-300 dark:hover:border-mirai-500/50 rounded-2xl p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-md transition-all flex flex-col justify-between"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-5">
+              <div class="w-12 h-12 rounded-2xl bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200 flex items-center justify-center group-hover:scale-105 transition-transform">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+                </svg>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200">
+                Dual-Pane
+              </span>
+            </div>
+
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-2 group-hover:text-mirai-600 dark:group-hover:text-mirai-200 transition-colors">
+              Konversi Dokumen
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed mb-5">
+              Ubah format PDF, Word, Excel, PowerPoint, JPG, PNG, hingga TXT secara bebas seperti Google Translate.
+            </p>
+
+            <!-- Feature Tags -->
+            <div class="flex flex-wrap gap-1.5 mb-6">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100/80 dark:bg-canvas-dark text-[11px] font-medium text-slate-600 dark:text-slate-300">Tukar Format</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100/80 dark:bg-canvas-dark text-[11px] font-medium text-slate-600 dark:text-slate-300">Rename Hasil</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100/80 dark:bg-canvas-dark text-[11px] font-medium text-slate-600 dark:text-slate-300">Kompres Ukuran</span>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-semibold text-mirai-600 dark:text-mirai-200">
+            <span>Buka Konverter</span>
+            <svg class="w-4 h-4 transform group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+            </svg>
+          </div>
+        </a>
+
+        <!-- CARD 2: PDF STUDIO -->
+        <a
+          href="pdf_studio.html"
+          class="group bg-white dark:bg-surface-dark border border-slate-200/80 dark:border-slate-800 hover:border-mirai-300 dark:hover:border-mirai-500/50 rounded-2xl p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-md transition-all flex flex-col justify-between"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-5">
+              <div class="w-12 h-12 rounded-2xl bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200 flex items-center justify-center group-hover:scale-105 transition-transform">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                All-in-One
+              </span>
+            </div>
+
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-2 group-hover:text-mirai-600 dark:group-hover:text-mirai-200 transition-colors">
+              PDF Studio
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed mb-5">
+              Satu ruang kerja lengkap untuk gabung, sisipkan, pisah, putar, ubah kertas landscape, watermark, crop, hingga tanda tangan digital.
+            </p>
+
+            <!-- Feature Tags -->
+            <div class="flex flex-wrap gap-1.5 mb-6">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100/80 dark:bg-canvas-dark text-[11px] font-medium text-slate-600 dark:text-slate-300">Merge &amp; Split</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100/80 dark:bg-canvas-dark text-[11px] font-medium text-slate-600 dark:text-slate-300">Sign &amp; Crop</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100/80 dark:bg-canvas-dark text-[11px] font-medium text-slate-600 dark:text-slate-300">Watermark</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100/80 dark:bg-canvas-dark text-[11px] font-medium text-slate-600 dark:text-slate-300">Protect</span>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-semibold text-mirai-600 dark:text-mirai-200">
+            <span>Buka PDF Studio</span>
+            <svg class="w-4 h-4 transform group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+            </svg>
+          </div>
+        </a>
+
+        <!-- CARD 3: GENERATOR PAS FOTO -->
+        <a
+          href="pas_foto_generator.html"
+          class="group bg-white dark:bg-surface-dark border border-slate-200/80 dark:border-slate-800 hover:border-mirai-300 dark:hover:border-mirai-500/50 rounded-2xl p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-md transition-all flex flex-col justify-between"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-5">
+              <div class="w-12 h-12 rounded-2xl bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200 flex items-center justify-center group-hover:scale-105 transition-transform">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                AI Background
+              </span>
+            </div>
+
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white mb-2 group-hover:text-mirai-600 dark:group-hover:text-mirai-200 transition-colors">
+              Generator Pas Foto
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed mb-5">
+              Ganti warna background pas foto otomatis dengan AI, pilih ukuran 2×3, 3×4, 4×6, atau campur ke lembar A4 siap cetak 300 DPI.
+            </p>
+
+            <!-- Feature Tags -->
+            <div class="flex flex-wrap gap-1.5 mb-6">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100/80 dark:bg-canvas-dark text-[11px] font-medium text-slate-600 dark:text-slate-300">Merah / Biru</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100/80 dark:bg-canvas-dark text-[11px] font-medium text-slate-600 dark:text-slate-300">Mix Ukuran</span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100/80 dark:bg-canvas-dark text-[11px] font-medium text-slate-600 dark:text-slate-300">PDF A4 300 DPI</span>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-semibold text-mirai-600 dark:text-mirai-200">
+            <span>Buat Pas Foto</span>
+            <svg class="w-4 h-4 transform group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+            </svg>
+          </div>
+        </a>
+
+      </div>
+    </section>
+
+    <!-- =========================================================
+         HIGHLIGHT / KEUNGGULAN RINGKAS
+         ========================================================= -->
+    <section class="pb-16 sm:pb-20">
+      <div class="bg-white dark:bg-surface-dark border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
+          <div class="flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+              </svg>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-1">Ringkas Tanpa Banyak Halaman</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                Belasan alat terpisah diringkas menjadi 3 ruang kerja utama yang bersih, cepat, dan mudah digunakan di desktop maupun HP.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+              </svg>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-1">Privasi &amp; Keamanan Terjaga</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                Mayoritas proses berjalan langsung di perangkat Anda, tanpa menyimpan file pribadi secara permanen.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+              </svg>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-1">Nyaman di Mobile &amp; Desktop</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                Mendukung sentuhan layar untuk mengurutkan halaman, tanda tangan digital, hingga pratinjau langsung pas foto A4.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =========================================================
+       FOOTER
+       ========================================================= -->
+  <footer class="mt-auto border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-surface-dark">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+      <div class="flex items-center gap-2">
+        <span class="font-bold text-slate-900 dark:text-white">Local<span class="text-mirai-500">Kit</span></span>
+        <span>&bull;</span>
+        <span>&copy; 2026</span>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-5 font-medium">
+        <a href="pdf_studio_all_in_one.html" class="hover:text-mirai-600 dark:hover:text-mirai-200 transition-colors">Konversi Dokumen</a>
+        <a href="pdf_studio.html" class="hover:text-mirai-600 dark:hover:text-mirai-200 transition-colors">PDF Studio</a>
+        <a href="pas_foto_generator.html" class="hover:text-mirai-600 dark:hover:text-mirai-200 transition-colors">Generator Pas Foto</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =========================================================
+       SCRIPT: THEME TOGGLE & MOBILE NAVBAR
+       ========================================================= -->
+  <script>
+    // Sinkronisasi Light / Dark Mode dengan 3 halaman lainnya
+    const themeToggle = document.getElementById('themeToggle');
+    if (localStorage.getItem('konversi_theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+
+    themeToggle.addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('konversi_theme', isDark ? 'dark' : 'light');
+    });
+
+    // Toggle Menu Mobile
+    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+    const mobileMenu = document.getElementById('mobileMenu');
+    const iconMenuOpen = document.getElementById('iconMenuOpen');
+    const iconMenuClose = document.getElementById('iconMenuClose');
+
+    mobileMenuBtn.addEventListener('click', () => {
+      const isHidden = mobileMenu.classList.toggle('hidden');
+      iconMenuOpen.classList.toggle('hidden', !isHidden);
+      iconMenuClose.classList.toggle('hidden', isHidden);
+    });
+  </script>
+</body>
+</html>
