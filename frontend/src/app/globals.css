@@ -90,4 +90,14 @@
     background-color: rgba(91, 107, 240, 0.16);
     box-shadow: 0 0 0 1px #5b6bf0;
   }
+
+  /* A4 print preview canvas */
+  #preview-canvas {
+    width: 100%;
+    max-width: 480px;
+    height: auto;
+    background-color: #ffffff;
+    margin: 0 auto;
+    display: block;
+  }
 }
