@@ -1,0 +1,93 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  ::selection {
+    background-color: #c7d2fe;
+    color: #1e1b4b;
+  }
+
+  html.dark ::selection {
+    background-color: rgba(91, 107, 240, 0.45);
+    color: #ffffff;
+  }
+}
+
+@layer utilities {
+  /* Hide horizontal scrollbar on tabs and toolbars (mobile friendly) */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+@layer components {
+  /* Radio Card selection (Soft Indigo) */
+  .radio-card {
+    background-color: #ffffff;
+    border-color: #e2e8f0;
+  }
+
+  .radio-card:has(input:checked) {
+    border-color: #5b6bf0;
+    background-color: #eef2ff;
+  }
+
+  .radio-card:has(input:checked) .custom-radio-dot {
+    background-color: #5b6bf0;
+    border-color: #5b6bf0;
+    box-shadow: inset 0 0 0 3px #ffffff;
+  }
+
+  .radio-card:has(input:focus-visible) {
+    outline: 2px solid rgba(91, 107, 240, 0.5);
+    outline-offset: 2px;
+  }
+
+  .dark .radio-card {
+    background-color: #161a23;
+    border-color: #1e293b;
+  }
+
+  .dark .radio-card:hover:not(:has(input:checked)) {
+    background-color: #1e2430;
+  }
+
+  .dark .radio-card:has(input:checked) {
+    border-color: #5b6bf0;
+    background-color: rgba(91, 107, 240, 0.14);
+  }
+
+  .dark .radio-card:has(input:checked) .custom-radio-dot {
+    background-color: #5b6bf0;
+    border-color: #5b6bf0;
+    box-shadow: inset 0 0 0 3px #161a23;
+  }
+
+  /* Background Swatch Card selection */
+  .bg-swatch-card:has(input:checked) {
+    border-color: #5b6bf0;
+    background-color: #eef2ff;
+    box-shadow: 0 0 0 1px #5b6bf0;
+  }
+
+  .dark .bg-swatch-card:has(input:checked) {
+    border-color: #5b6bf0;
+    background-color: rgba(91, 107, 240, 0.16);
+    box-shadow: 0 0 0 1px #5b6bf0;
+  }
+}
