@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build && node scripts/normalize-static-export.mjs",
+    "dev": "node scripts/prepare-pdfjs-assets.mjs && next dev",
+    "build": "node scripts/prepare-pdfjs-assets.mjs && next build && node scripts/normalize-static-export.mjs",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
@@ -15,6 +15,8 @@
     "jspdf": "4.2.1",
     "lucide-react": "1.94.0",
     "next": "16.5.3",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
