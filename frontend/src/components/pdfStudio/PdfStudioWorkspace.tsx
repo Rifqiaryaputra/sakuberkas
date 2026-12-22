@@ -11,6 +11,7 @@ import {
 import {
   ArrowLeftRight,
   Check,
+  CheckCircle2,
   Crop as CropIcon,
   Download,
   FileCode2,
@@ -20,7 +21,10 @@ import {
   Grid2X2,
   Info,
   LoaderCircle,
+  Lock,
   LockKeyhole,
+  LockOpen,
+  Minimize2,
   PenLine,
   Pencil,
   RotateCw,
@@ -42,6 +46,16 @@ import { Select } from '@/components/ui/Select';
 import { Toggle } from '@/components/ui/Toggle';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
+import {
+  ApiTimeoutError,
+  compressFile,
+  describeApiError,
+  downloadJobFile,
+  runPdfTool,
+  waitForJob,
+  type JobStatusResponse,
+  type PdfToolOperation,
+} from '@/lib/api';
 import {
   PdfPasswordError,
   buildEditedPdf,
@@ -230,6 +244,21 @@ export function PdfStudioWorkspace() {
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [signModalOpen, setSignModalOpen] = useState(false);
 
+  // Backend Optimasi & Keamanan (PRD PDFS-1..4)
+  const [pdfPassword, setPdfPassword] = useState('');
+  const [optimizeBusy, setOptimizeBusy] = useState<
+    PdfToolOperation | 'compress' | null
+  >(null);
+  const [optimizeProgress, setOptimizeProgress] = useState('');
+  const [optimizeQueueNote, setOptimizeQueueNote] = useState<string | null>(null);
+  const [optimizeResult, setOptimizeResult] = useState<{
+    operation: PdfToolOperation | 'compress';
+    filename: string;
+    size: number;
+  } | null>(null);
+  const activeFileBytesRef = useRef<Uint8Array | null>(null);
+  const optimizeAbortRef = useRef<AbortController | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [sourcesMap, setSourcesMap] = useState<Map<string, PdfSource>>(
     () => new Map(),
@@ -313,6 +342,7 @@ export function PdfStudioWorkspace() {
   function applyLoadedSource(source: PdfSource, byteLength: number, filename: string) {
     destroyAllSources();
     replaceSources(new Map([[source.id, source]]));
+    activeFileBytesRef.current = source.bytes;
     const nextPages = createPagesForSource(source, null);
     pagesRef.current = nextPages;
     setPages(nextPages);
@@ -320,6 +350,7 @@ export function PdfStudioWorkspace() {
     setFileBytes(byteLength);
     setIsProtected(false);
     setExportName(`${getBaseName(filename)}_edited`);
+    setOptimizeResult(null);
     setOverlay((previous) => ({
       ...previous,
       watermarkOn: false,
@@ -334,14 +365,20 @@ export function PdfStudioWorkspace() {
     setActiveTab('organize');
   }
 
-  function applyLockedFile(filename: string, byteLength: number) {
+  function applyLockedFile(
+    filename: string,
+    byteLength: number,
+    rawBytes?: Uint8Array | null,
+  ) {
     destroyAllSources();
+    activeFileBytesRef.current = rawBytes ?? null;
     pagesRef.current = [];
     setPages([]);
     setActiveFileName(filename);
     setFileBytes(byteLength);
     setIsProtected(true);
     setExportName(`${getBaseName(filename)}_edited`);
+    setOptimizeResult(null);
     setSplitRange('');
     setSplitStatus('');
     setMarkdownResult(null);
@@ -361,17 +398,19 @@ export function PdfStudioWorkspace() {
     }
 
     setIsLoadingDoc(true);
+    let rawBytes: Uint8Array | null = null;
     try {
       const buffer = await file.arrayBuffer();
       const bytes = new Uint8Array(buffer);
+      rawBytes = bytes;
       const source = await loadPdfSource(bytes, nextSourceId(), file.name);
       applyLoadedSource(source, bytes.byteLength, file.name);
       showToast(`File ${file.name} berhasil dimuat`, 'success');
     } catch (error) {
       if (error instanceof PdfPasswordError) {
-        applyLockedFile(file.name, file.size);
+        applyLockedFile(file.name, file.size, rawBytes);
         showToast(
-          'PDF terkunci password terdeteksi. Badge Terkunci ditampilkan; buka proteksi tersedia setelah backend Fase 5 tersambung.',
+          'PDF terkunci password. Gunakan tab Optimasi & Keamanan → Unlock untuk membuka proteksi.',
           'error',
         );
       } else {
@@ -943,11 +982,217 @@ export function PdfStudioWorkspace() {
     setSignModalOpen(true);
   }
 
-  function showOptimizeInfo(feature: string) {
-    showToast(
-      `${feature} akan tersedia setelah integrasi backend Fase 5.`,
-      'info',
-    );
+  /**
+   * Build the PDF bytes to send to the backend. When the document has been
+   * edited in the workspace (rotation, crop, watermark, page order) we rebuild
+   * it in the browser first so the backend receives the current state.
+   * A locked file (no pages loaded) is sent as-is so Unlock can run.
+   */
+  async function getActivePdfBytes(): Promise<Uint8Array> {
+    if (hasPages && !isProtected) {
+      const edited = await buildEditedPdf({
+        pages,
+        sources: sourcesRef.current,
+        overlay,
+      });
+      return edited;
+    }
+    if (activeFileBytesRef.current) return activeFileBytesRef.current;
+    throw new Error('No active PDF');
+  }
+
+  async function runOptimizeOperation(operation: PdfToolOperation) {
+    if (!hasActiveFile) {
+      showToast('Unggah PDF terlebih dahulu.', 'error');
+      return;
+    }
+    if (optimizeBusy) return;
+
+    if (operation === 'protect') {
+      if (!pdfPassword.trim()) {
+        showToast('Masukkan password untuk mengunci PDF.', 'error');
+        return;
+      }
+      if (isProtected) {
+        showToast('PDF ini sudah terkunci password.', 'error');
+        return;
+      }
+    }
+    if (operation === 'unlock') {
+      if (!isProtected && !pdfPassword.trim()) {
+        showToast('Masukkan password yang akan dihapus dari PDF.', 'error');
+        return;
+      }
+    }
+
+    setOptimizeBusy(operation);
+    setOptimizeProgress('Menyiapkan file PDF...');
+    setOptimizeQueueNote(null);
+    setOptimizeResult(null);
+
+    const controller = new AbortController();
+    optimizeAbortRef.current = controller;
+
+    try {
+      const bytes = await getActivePdfBytes();
+      const uploadName = activeFileName || 'dokumen.pdf';
+      const uploadFile = new File([new Uint8Array(bytes)], uploadName, {
+        type: 'application/pdf',
+      });
+
+      setOptimizeProgress('Mengunggah ke VPS API...');
+      const accepted = await runPdfTool({
+        file: uploadFile,
+        operation,
+        password: operation === 'protect' || operation === 'unlock' ? pdfPassword : undefined,
+        language: operation === 'ocr' ? 'ind+eng' : undefined,
+        signal: controller.signal,
+      });
+
+      if (accepted.queue.waiting > 0 || accepted.queue.active_jobs >= accepted.queue.max_jobs) {
+        setOptimizeQueueNote(
+          `Server sedang sibuk — antrean: ${accepted.queue.waiting} menunggu, ${accepted.queue.active_jobs}/${accepted.queue.max_jobs} diproses.`,
+        );
+      }
+      setOptimizeProgress('Memproses di VPS API...');
+
+      const finalStatus: JobStatusResponse = await waitForJob(accepted.jobId, {
+        intervalMs: 1000,
+        timeoutMs: 6 * 60 * 1000,
+        signal: controller.signal,
+        onUpdate: (status) => {
+          if (status.status === 'queued') setOptimizeProgress('Menunggu antrean di VPS API...');
+          else if (status.status === 'processing') {
+            setOptimizeProgress('Memproses di VPS API...');
+            setOptimizeQueueNote(null);
+          }
+        },
+      });
+
+      if (finalStatus.status === 'failed') {
+        throw new Error(finalStatus.error || 'Operasi gagal diproses di server.');
+      }
+
+      setOptimizeProgress('Mengunduh hasil...');
+      const blob = await downloadJobFile(accepted.jobId, controller.signal);
+      const outputName = finalStatus.output_name || `${baseName}_${operation}.pdf`;
+      downloadBlob(blob, outputName);
+
+      setOptimizeResult({
+        operation,
+        filename: outputName,
+        size: blob.size,
+      });
+      showToast(`${operationLabel(operation)} selesai — ${outputName} diunduh.`, 'success');
+      if (operation === 'unlock') {
+        // After unlocking the PDF is no longer protected in this session.
+        setIsProtected(false);
+      }
+      if (operation === 'protect') {
+        setPdfPassword('');
+      }
+    } catch (error) {
+      console.error('Optimize operation error:', error);
+      if (error instanceof ApiTimeoutError) {
+        showToast(error.message, 'info');
+      } else if (error instanceof Error && !('status' in error)) {
+        showToast(error.message, 'error');
+      } else {
+        showToast(describeApiError(error), 'error');
+      }
+    } finally {
+      setOptimizeBusy(null);
+      setOptimizeProgress('');
+      optimizeAbortRef.current = null;
+    }
+  }
+
+  function operationLabel(operation: PdfToolOperation): string {
+    switch (operation) {
+      case 'protect':
+        return 'Proteksi password';
+      case 'unlock':
+        return 'Unlock PDF';
+      case 'ocr':
+        return 'OCR PDF';
+      case 'repair':
+        return 'Repair PDF';
+      default:
+        return 'Operasi';
+    }
+  }
+
+  /** Compress via the backend (Ghostscript) and download the result. */
+  async function handleCompressPdf() {
+    if (!hasActiveFile) {
+      showToast('Unggah PDF terlebih dahulu.', 'error');
+      return;
+    }
+    if (optimizeBusy) return;
+    setOptimizeBusy('compress');
+    setOptimizeProgress('Menyiapkan file PDF...');
+    setOptimizeQueueNote(null);
+    setOptimizeResult(null);
+
+    const controller = new AbortController();
+    optimizeAbortRef.current = controller;
+
+    try {
+      const bytes = await getActivePdfBytes();
+      const uploadFile = new File([new Uint8Array(bytes)], activeFileName || 'dokumen.pdf', {
+        type: 'application/pdf',
+      });
+      const apiLevel =
+        compressLevel === 'low' ? 'light' : compressLevel === 'high' ? 'maximum' : 'medium';
+
+      setOptimizeProgress('Mengunggah ke VPS API...');
+      const accepted = await compressFile({
+        file: uploadFile,
+        level: apiLevel,
+        signal: controller.signal,
+      });
+      if (accepted.queue.waiting > 0 || accepted.queue.active_jobs >= accepted.queue.max_jobs) {
+        setOptimizeQueueNote(
+          `Server sedang sibuk — antrean: ${accepted.queue.waiting} menunggu, ${accepted.queue.active_jobs}/${accepted.queue.max_jobs} diproses.`,
+        );
+      }
+      setOptimizeProgress('Mengompres di VPS API...');
+
+      const finalStatus = await waitForJob(accepted.jobId, {
+        intervalMs: 1000,
+        timeoutMs: 6 * 60 * 1000,
+        signal: controller.signal,
+        onUpdate: (status) => {
+          if (status.status === 'queued') setOptimizeProgress('Menunggu antrean di VPS API...');
+          else if (status.status === 'processing') {
+            setOptimizeProgress('Mengompres di VPS API...');
+            setOptimizeQueueNote(null);
+          }
+        },
+      });
+      if (finalStatus.status === 'failed') {
+        throw new Error(finalStatus.error || 'Kompresi gagal diproses di server.');
+      }
+
+      const blob = await downloadJobFile(accepted.jobId, controller.signal);
+      const outputName = finalStatus.output_name || `${baseName}_compressed.pdf`;
+      downloadBlob(blob, outputName);
+      setOptimizeResult({ operation: 'compress', filename: outputName, size: blob.size });
+      showToast(`Kompresi selesai — ${outputName} (${formatFileSize(blob.size)}) diunduh.`, 'success');
+    } catch (error) {
+      console.error('Compress PDF error:', error);
+      if (error instanceof ApiTimeoutError) {
+        showToast(error.message, 'info');
+      } else if (error instanceof Error && !('status' in error)) {
+        showToast(error.message, 'error');
+      } else {
+        showToast(describeApiError(error), 'error');
+      }
+    } finally {
+      setOptimizeBusy(null);
+      setOptimizeProgress('');
+      optimizeAbortRef.current = null;
+    }
   }
 
   const fileMeta = hasPages
@@ -1635,14 +1880,27 @@ export function PdfStudioWorkspace() {
                       <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                         Optimasi &amp; Keamanan
                       </h2>
-                      <Badge variant="amber" size="sm">
-                        Backend Fase 5
+                      <Badge variant="indigo" size="sm">
+                        VPS API
                       </Badge>
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       Kompres ukuran, OCR, perbaiki file, atau beri password.
                     </p>
                   </div>
+
+                  {isProtected ? (
+                    <div
+                      id="optimize-locked-note"
+                      className="p-3 rounded-xl border border-amber-200/80 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-500/10 text-[11px] text-amber-700 dark:text-amber-300 flex items-start gap-2"
+                    >
+                      <Lock className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                      <p>
+                        PDF ini terkunci password. Masukkan password yang benar lalu klik{' '}
+                        <strong>Unlock</strong> untuk membuka proteksi dan memuat halaman.
+                      </p>
+                    </div>
+                  ) : null}
 
                   <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-canvas-dark space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
@@ -1671,9 +1929,10 @@ export function PdfStudioWorkspace() {
                             type="button"
                             data-clevel={level}
                             aria-pressed={active}
+                            disabled={optimizeBusy !== null}
                             onClick={() => setCompressLevel(level)}
                             className={cn(
-                              'py-2 rounded-lg text-[11px] font-semibold border transition-colors',
+                              'py-2 rounded-lg text-[11px] font-semibold border transition-colors disabled:opacity-60',
                               active
                                 ? 'border-mirai-500 bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200'
                                 : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800',
@@ -1684,6 +1943,24 @@ export function PdfStudioWorkspace() {
                         );
                       })}
                     </div>
+                    <Button
+                      type="button"
+                      id="btn-compress-pdf"
+                      variant="primary"
+                      size="md"
+                      className="w-full"
+                      disabled={!hasActiveFile || optimizeBusy !== null || isProtected}
+                      onClick={() => {
+                        void handleCompressPdf();
+                      }}
+                    >
+                      {optimizeBusy === 'compress' ? (
+                        <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                      {optimizeBusy === 'compress' ? 'Mengompres...' : 'Kompres Sekarang'}
+                    </Button>
                   </div>
 
                   <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-canvas-dark space-y-2">
@@ -1698,22 +1975,44 @@ export function PdfStudioWorkspace() {
                       type="password"
                       placeholder="Masukkan password untuk kunci..."
                       className="h-10 sm:h-9 text-xs"
+                      value={pdfPassword}
+                      onChange={(event) => setPdfPassword(event.target.value)}
+                      autoComplete="new-password"
                     />
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      PDF dienkripsi dengan AES-256 (pikepdf). Password tidak disimpan di server.
+                    </p>
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         id="btn-protect"
-                        onClick={() => showOptimizeInfo('Proteksi password')}
-                        className="h-9 rounded-lg bg-mirai-50 dark:bg-mirai-500/15 hover:bg-mirai-100 dark:hover:bg-mirai-500/25 text-xs font-semibold text-mirai-600 dark:text-mirai-200 transition-colors"
+                        disabled={!hasActiveFile || optimizeBusy !== null || isProtected}
+                        onClick={() => {
+                          void runOptimizeOperation('protect');
+                        }}
+                        className="h-10 sm:h-9 rounded-lg bg-mirai-50 dark:bg-mirai-500/15 hover:bg-mirai-100 dark:hover:bg-mirai-500/25 text-xs font-semibold text-mirai-600 dark:text-mirai-200 transition-colors disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5"
                       >
+                        {optimizeBusy === 'protect' ? (
+                          <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
                         Protect
                       </button>
                       <button
                         type="button"
                         id="btn-unlock"
-                        onClick={() => showOptimizeInfo('Unlock password')}
-                        className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
+                        disabled={!hasActiveFile || optimizeBusy !== null}
+                        onClick={() => {
+                          void runOptimizeOperation('unlock');
+                        }}
+                        className="h-10 sm:h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5"
                       >
+                        {optimizeBusy === 'unlock' ? (
+                          <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <LockOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
                         Unlock
                       </button>
                     </div>
@@ -1726,10 +2025,17 @@ export function PdfStudioWorkspace() {
                       variant="outline"
                       size="md"
                       className="w-full"
-                      onClick={() => showOptimizeInfo('OCR PDF')}
+                      disabled={!hasActiveFile || optimizeBusy !== null || isProtected}
+                      onClick={() => {
+                        void runOptimizeOperation('ocr');
+                      }}
                     >
-                      <ScanText className="w-3.5 h-3.5 text-mirai-500" aria-hidden="true" />
-                      OCR PDF
+                      {optimizeBusy === 'ocr' ? (
+                        <LoaderCircle className="w-3.5 h-3.5 animate-spin text-mirai-500" aria-hidden="true" />
+                      ) : (
+                        <ScanText className="w-3.5 h-3.5 text-mirai-500" aria-hidden="true" />
+                      )}
+                      {optimizeBusy === 'ocr' ? 'OCR...' : 'OCR PDF'}
                     </Button>
                     <Button
                       type="button"
@@ -1737,19 +2043,55 @@ export function PdfStudioWorkspace() {
                       variant="outline"
                       size="md"
                       className="w-full"
-                      onClick={() => showOptimizeInfo('Repair PDF')}
+                      disabled={!hasActiveFile || optimizeBusy !== null || isProtected}
+                      onClick={() => {
+                        void runOptimizeOperation('repair');
+                      }}
                     >
-                      <Wrench className="w-3.5 h-3.5 text-mirai-500" aria-hidden="true" />
-                      Repair PDF
+                      {optimizeBusy === 'repair' ? (
+                        <LoaderCircle className="w-3.5 h-3.5 animate-spin text-mirai-500" aria-hidden="true" />
+                      ) : (
+                        <Wrench className="w-3.5 h-3.5 text-mirai-500" aria-hidden="true" />
+                      )}
+                      {optimizeBusy === 'repair' ? 'Memperbaiki...' : 'Repair PDF'}
                     </Button>
                   </div>
+
+                  {optimizeBusy ? (
+                    <div
+                      id="optimize-progress"
+                      className="p-3 rounded-xl border border-mirai-200/70 dark:border-mirai-500/30 bg-mirai-50/60 dark:bg-mirai-500/10 space-y-1.5"
+                    >
+                      <div className="flex items-center gap-2 text-[11px] font-semibold text-mirai-700 dark:text-mirai-200">
+                        <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        {optimizeProgress || 'Memproses di VPS API...'}
+                      </div>
+                      {optimizeQueueNote ? (
+                        <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                          {optimizeQueueNote}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {optimizeResult ? (
+                    <div
+                      id="optimize-result"
+                      className="p-3 rounded-xl border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-500/10 text-[11px] text-emerald-700 dark:text-emerald-300 flex items-start gap-2"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" />
+                      <p className="break-words">
+                        <strong>{optimizeResult.filename}</strong> (
+                        {formatFileSize(optimizeResult.size)}) berhasil diunduh.
+                      </p>
+                    </div>
+                  ) : null}
 
                   <div className="p-3 rounded-xl border border-mirai-200/70 dark:border-mirai-500/30 bg-mirai-50/60 dark:bg-mirai-500/10 text-[11px] text-slate-600 dark:text-slate-300 flex items-start gap-2">
                     <Info className="w-3.5 h-3.5 text-mirai-500 mt-0.5 shrink-0" aria-hidden="true" />
                     <p>
-                      Kompres, Protect/Unlock, OCR, dan Repair adalah proses berat
-                      yang akan dijalankan di backend pada Fase 5. Belum ada file
-                      yang dikirim ke server dari halaman ini.
+                      Fitur di tab ini diproses di VPS API (Ghostscript, pikepdf, OCRmyPDF) karena
+                      termasuk proses berat. File dikirim ke server dan hasilnya langsung diunduh.
                     </p>
                   </div>
                 </div>
