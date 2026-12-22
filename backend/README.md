@@ -1,7 +1,8 @@
-# SakuBerkas Backend (Fase 4 — MVP)
+# SakuBerkas Backend (Fase 5-6)
 
 FastAPI + SQLModel (SQLite WAL) + Redis + ARQ worker untuk konversi dan kompresi
-dokumen yang berat. Web publik dan akses API Key dilindungi terpisah (Turnstile +
+dokumen yang berat serta operasi PDF Studio (kompres, Protect/Unlock, OCR,
+Repair). Web publik dan akses API Key dilindungi terpisah (Turnstile +
 rate limit per IP vs `X-API-Key` + rate limit per key + kuota bulanan).
 
 ## Prasyarat
@@ -10,10 +11,12 @@ rate limit per IP vs `X-API-Key` + rate limit per key + kuota bulanan).
 - Redis (≥ 5)
 - LibreOffice headless (`soffice`) untuk Office ⇄ PDF
 - Ghostscript (`gs`) untuk kompresi PDF
-- (opsional) `tesseract`/OCRmyPDF belum dipakai di Fase 4
+- `qpdf`, Tesseract (`ind` + `eng`), dan OCRmyPDF (wheel `uv sync`) untuk OCR/repair
 
 Di Windows, path biner dapat diarahkan lewat env `SAKUBERKAS_LIBREOFFICE_BIN`
-dan `SAKUBERKAS_GHOSTSCRIPT_BIN` (lihat `.env.example`).
+dan `SAKUBERKAS_GHOSTSCRIPT_BIN` (lihat `.env.example`). Image Docker lengkap
+(LibreOffice + Ghostscript + qpdf + OCRmyPDF + Tesseract `ind`/`eng`) tersedia
+di `backend/Dockerfile`; cara deploy ada di `README.md` root.
 
 ## Setup
 
@@ -52,12 +55,15 @@ disimpan di database; cache Redis 5 menit (`sakuberkas:api-key:{hash}`).
 | --- | --- | --- |
 | `POST` | `/api/v1/convert` | multipart `file` + `target` (`pdf`, `docx`, `xlsx`, `jpg`, `png`, `md`). 202 `{jobId, status, queue}` |
 | `POST` | `/api/v1/compress` | multipart `file` + `level` (`ringan`, `sedang`, `maksimal`). PDF → Ghostscript; Office → hanya gambar di `*/media/` |
+| `POST` | `/api/v1/pdf-tool` | multipart `file` PDF + `operation` (`protect`/`unlock`/`ocr`/`repair`), `password` opsional (wajib untuk protect), `language` OCR default `ind+eng`. 202 `{jobId, status, queue, jobToken?}` |
 | `GET` | `/api/v1/jobs/{job_id}` | `queued` / `processing` / `done` / `failed` (polling tidak memakan rate limit) |
 | `GET` | `/api/v1/download/{job_id}` | hasil siap unduh (404 untuk key lain, 409 belum selesai, 410 sudah dibersihkan) |
 | `GET` | `/api/v1/health` | status + snapshot antrean |
 
 Header: `X-API-Key: sb_live_...` untuk akses API; tanpa header → jalur web publik
-(Turnstile `X-Turnstile-Token` + limit 15/jam/IP). Upload maksimal 50 MB.
+(rate limit 15/jam/IP; respons `202` menyertakan `jobToken` yang dikirim balik
+sebagai `X-Job-Token` untuk polling/unduh). Bila `SAKUBERKAS_REQUIRE_TURNSTILE=true`,
+jalur publik juga wajib `X-Turnstile-Token`. Upload maksimal 50 MB.
 Format: `.docx .xlsx .pptx .pdf .jpg .jpeg .png .webp` (`.doc .xls .ppt` best effort).
 
 ## Penyimpanan & auto-cleanup
