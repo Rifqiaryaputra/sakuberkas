@@ -105,3 +105,11 @@ def is_conversion_allowed(source_ext: str, target: str) -> bool:
 def compression_supported(extension: str) -> bool:
     kind = EXTENSION_KIND.get(normalize_extension(extension))
     return kind in {"pdf", "office"}
+
+
+# PDF Studio "Optimasi & Keamanan" operations that run on the backend.
+PDF_TOOL_OPERATIONS = ("protect", "unlock", "ocr", "repair")
+
+
+def pdf_tool_supported(extension: str) -> bool:
+    return normalize_extension(extension) in PDF_EXTENSIONS

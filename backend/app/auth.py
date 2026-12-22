@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hmac
+
 from fastapi import Depends, Header, HTTPException, Request, status
 from sqlmodel import Session
 
 from app.config import Settings
-from app.db import ApiKey, utcnow
+from app.db import ApiKey, Job, utcnow
 from app.deps import AppState, AuthContext, RedisDep, SessionDep, StateDep
 from app.security import (
     hash_api_key,
@@ -204,5 +206,52 @@ async def require_api_key(
     return await _authenticate_api_key(request, session, redis, state, x_api_key)
 
 
+async def require_job_access(
+    request: Request,
+    job_id: str,
+    session: SessionDep,
+    redis: RedisDep,
+    state: StateDep,
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+    x_job_token: str | None = Header(default=None, alias="X-Job-Token"),
+) -> AuthContext:
+    """Auth for read-only endpoints: API-key jobs use ``X-API-Key``.
+
+    Jobs created from the public web (no API key, protected by Turnstile +
+    per-IP rate limit on creation) receive an opaque ``jobToken`` in the
+    ``202`` response. The browser sends it back as ``X-Job-Token`` to poll
+    status and download the result, so public users never need an API key
+    while job IDs alone are not enough to read someone else's job.
+    """
+
+    if _parse_api_key_header(x_api_key) is not None:
+        return await _authenticate_api_key(request, session, redis, state, x_api_key)
+
+    token = (x_job_token or "").strip()
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sertakan X-API-Key atau X-Job-Token.",
+        )
+    job = session.get(Job, job_id)
+    if job is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Job tidak ditemukan.",
+        )
+    if job.api_key_id is not None or not job.public_token_hash:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Job ini dibuat lewat API Key; sertakan X-API-Key yang sama.",
+        )
+    if not hmac.compare_digest(job.public_token_hash, hash_api_key(token)):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token job tidak valid.",
+        )
+    return AuthContext(api_key=None, client_ip=client_ip_from(request), via_api_key=False)
+
+
 AuthDep = Depends(enforce_request_limits)
 ReadAuthDep = Depends(require_api_key)
+JobReadDep = Depends(require_job_access)

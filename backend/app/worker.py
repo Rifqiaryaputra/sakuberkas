@@ -14,6 +14,7 @@ from app.db import Job, make_engine, utcnow
 from app.logging import configure_logging
 from app.processing import ProcessingError, process_compress, process_convert
 from app.storage import (
+    consume_job_password,
     input_path_with_ext,
     job_paths,
     remove_job_dir,
@@ -115,6 +116,19 @@ async def run_job(_ctx, job_id: str) -> dict:
         elif job.type == "compress":
             result = process_compress(
                 source, paths.root, job.input_name, job.compression_level, settings
+            )
+        elif job.type == "pdf_tool":
+            from app.processing import process_pdf_tool
+
+            password = consume_job_password(paths)
+            result = process_pdf_tool(
+                source,
+                paths.root,
+                job.input_name,
+                job.target_format or "",
+                settings,
+                password=password,
+                language=job.ocr_language,
             )
         else:
             raise ProcessingError(f"Unknown job type: {job.type}")

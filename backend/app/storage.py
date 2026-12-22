@@ -58,6 +58,40 @@ def output_path(paths: JobPaths, original_name: str, new_suffix: str) -> Path:
     return paths.output_dir / f"{stem}{suffix}"
 
 
+SECRET_FILENAME = ".secret"
+
+
+def write_job_password(paths: JobPaths, password: str) -> Path:
+    """Persist a transient password for a ``pdf_tool`` job inside its workspace.
+
+    Passwords are never stored in SQLite or Redis. The file lives only inside
+    ``{jobs_root}/{job_id}/`` (which is auto-cleaned after 30 minutes) and is
+    removed by the worker as soon as the job has read it.
+    """
+
+    destination = paths.input_dir / SECRET_FILENAME
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(password, encoding="utf-8")
+    try:
+        destination.chmod(0o600)
+    except OSError:  # pragma: no cover - Windows may ignore chmod
+        pass
+    return destination
+
+
+def consume_job_password(paths: JobPaths) -> str | None:
+    """Read and delete the transient password file (returns None when absent)."""
+
+    secret = paths.input_dir / SECRET_FILENAME
+    if not secret.exists():
+        return None
+    try:
+        value = secret.read_text(encoding="utf-8")
+    finally:
+        secret.unlink(missing_ok=True)
+    return value
+
+
 def safe_filename(name: str, fallback: str = "file") -> str:
     """Strip path separators and control characters from a client filename."""
 

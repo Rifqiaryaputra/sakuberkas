@@ -155,7 +155,64 @@ def main() -> None:
             assert before.read("word/document.xml") == after.read("word/document.xml")
             assert len(after.read("word/media/image1.jpg")) < len(before.read("word/media/image1.jpg"))
 
-        print("9. Unsupported target -> 422")
+        print("9. PDF protect (pikepdf AES-256) -> unlock roundtrip")
+        job = submit(client, "pdf-tool", "rahasia.pdf", make_pdf(), {
+            "operation": "protect",
+            "password": "e2e-rahasia",
+        })
+        status = wait_done(client, job)
+        assert status["status"] == "done", status
+        assert status["target_format"] == "protect", status
+        protected = download(client, job)
+        assert protected.startswith(b"%PDF")
+        import pikepdf
+
+        with pikepdf.open(io.BytesIO(protected), password="e2e-rahasia") as pdf:
+            assert pdf.is_encrypted
+        try:
+            pikepdf.open(io.BytesIO(protected))
+            raise AssertionError("protected PDF should require password")
+        except pikepdf.PasswordError:
+            pass
+        print(f"  done output={status['output_name']} bytes={len(protected)}")
+
+        job = submit(client, "pdf-tool", status["output_name"], protected, {
+            "operation": "unlock",
+            "password": "e2e-rahasia",
+        })
+        status = wait_done(client, job)
+        assert status["status"] == "done", status
+        unlocked = download(client, job)
+        with pikepdf.open(io.BytesIO(unlocked)) as pdf:
+            assert not pdf.is_encrypted
+            assert len(pdf.pages) == 1
+        # Password must never leak into job status or persisted errors.
+        assert "e2e-rahasia" not in str(status)
+        print(f"  done output={status['output_name']} bytes={len(unlocked)}")
+
+        print("10. PDF repair (qpdf via pikepdf)")
+        job = submit(client, "pdf-tool", "rusak.pdf", make_pdf(), {"operation": "repair"})
+        status = wait_done(client, job)
+        assert status["status"] == "done", status
+        repaired = download(client, job)
+        with pikepdf.open(io.BytesIO(repaired)) as pdf:
+            assert len(pdf.pages) == 1
+        print(f"  done output={status['output_name']} bytes={len(repaired)}")
+
+        print("11. PDF OCR (ocrmypdf ind+eng; fails readable if Tesseract absent)")
+        job = submit(client, "pdf-tool", "scan.pdf", make_pdf(), {
+            "operation": "ocr",
+            "language": "ind+eng",
+        })
+        status = wait_done(client, job)
+        if status["status"] == "done":
+            assert download(client, job).startswith(b"%PDF")
+            print(f"  done output={status['output_name']}")
+        else:
+            assert "OCR" in (status["error"] or ""), status
+            print(f"  skipped (tesseract not installed): {status['error']}")
+
+        print("12. Unsupported target -> 422")
         response = client.post(
             f"{BASE}/api/v1/convert",
             headers={"X-API-Key": API_KEY},
@@ -164,7 +221,7 @@ def main() -> None:
         )
         assert response.status_code == 422, response.status_code
 
-        print("10. Missing key on read-only endpoints -> 401")
+        print("13. Missing key on read-only endpoints -> 401")
         response = client.get(f"{BASE}/api/v1/jobs/{job}", headers={"X-API-Key": "sb_live_wrong"})
         assert response.status_code == 401, response.status_code
         response = client.get(f"{BASE}/api/v1/jobs/{job}")

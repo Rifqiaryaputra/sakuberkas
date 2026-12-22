@@ -4,26 +4,30 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+import secrets
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlmodel import Session
 
-from app.auth import AuthContext, enforce_request_limits, require_api_key
+from app.auth import AuthContext, enforce_request_limits, require_job_access
 from app.db import Job, UsageLog, utcnow
 from app.deps import RedisDep, SessionDep, StateDep
 from app.formats import (
     ALLOWED_EXTENSIONS,
     COMPRESSION_LEVELS,
+    PDF_TOOL_OPERATIONS,
     compression_supported,
     is_conversion_allowed,
     normalize_level,
     normalize_target,
+    pdf_tool_supported,
     supported_targets_for,
 )
 from app.queue import enqueue_job
 from app.schemas import HealthResponse, JobAcceptedResponse, JobStatusResponse, QueueInfo
-from app.security import increment_monthly_usage
+from app.security import hash_api_key, increment_monthly_usage
 from app.storage import (
     ensure_job_dirs,
     input_path_with_ext,
@@ -31,6 +35,7 @@ from app.storage import (
     new_job_id,
     safe_filename,
     settings_jobs_root,
+    write_job_password,
 )
 
 logger = logging.getLogger("sakuberkas.api")
@@ -43,6 +48,9 @@ CHUNK_SIZE = 1024 * 1024
 # Plain HTTP codes (Starlette renamed these constants across versions).
 STATUS_422 = 422  # Unprocessable Content
 STATUS_413 = 413  # Content Too Large
+
+# OCRmyPDF language specifier, e.g. "ind+eng".
+_OCR_LANGUAGE_RE = re.compile(r"^[a-z]{3}(\+[a-z]{3}){0,3}$")
 
 
 def _queue_info(settings) -> QueueInfo:
@@ -137,6 +145,12 @@ async def _accept_job(
     job: Job,
 ) -> JobAcceptedResponse:
     settings = state.settings
+    job_token: str | None = None
+    if auth.api_key is None:
+        # Public web job: issue an opaque token so the browser can poll and
+        # download without an API key. Only the hash is stored.
+        job_token = secrets.token_urlsafe(32)
+        job.public_token_hash = hash_api_key(job_token)
     session.add(job)
     session.commit()
     _record_usage(session, auth, endpoint, job.id, success=True)
@@ -164,6 +178,7 @@ async def _accept_job(
     )
     return JobAcceptedResponse(
         jobId=job.id,
+        jobToken=job_token,
         queue=await get_queue_info(redis, settings),
         message="Job masuk antrean. Pantau status lewat GET /api/v1/jobs/{id}.",
     )
@@ -285,6 +300,77 @@ async def compress_endpoint(
     )
 
 
+@router.post(
+    "/pdf-tool",
+    response_model=JobAcceptedResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Optimasi & Keamanan PDF (protect/unlock/ocr/repair)",
+)
+async def pdf_tool_endpoint(
+    file: UploadFile = File(..., description="File PDF (maks 50 MB)"),
+    operation: str = Form(..., description="Operasi: protect, unlock, ocr, repair"),
+    password: str | None = Form(default=None, description="Password untuk protect/unlock"),
+    language: str | None = Form(default=None, description="Bahasa OCR, default ind+eng"),
+    auth: AuthContext = Depends(enforce_request_limits),
+    state: StateDep = None,  # type: ignore[assignment]
+    session: SessionDep = None,  # type: ignore[assignment]
+    redis: RedisDep = None,  # type: ignore[assignment]
+) -> JobAcceptedResponse:
+    settings = state.settings
+    original_name = safe_filename(file.filename or "file")
+    extension = _validate_extension(original_name, settings)
+    if not pdf_tool_supported(extension):
+        raise HTTPException(
+            status_code=STATUS_422,
+            detail=f"Operasi {operation} hanya didukung untuk file PDF.",
+        )
+    normalized_operation = operation.strip().lower()
+    if normalized_operation not in PDF_TOOL_OPERATIONS:
+        raise HTTPException(
+            status_code=STATUS_422,
+            detail=(f"Operasi tidak dikenal. Pilih salah satu: {', '.join(PDF_TOOL_OPERATIONS)}."),
+        )
+    if normalized_operation == "protect" and not (password or "").strip():
+        raise HTTPException(
+            status_code=STATUS_422,
+            detail="Password wajib diisi untuk proteksi PDF.",
+        )
+    if normalized_operation == "ocr" and language and not _OCR_LANGUAGE_RE.match(language):
+        raise HTTPException(
+            status_code=STATUS_422,
+            detail="Format bahasa OCR tidak valid (contoh: ind+eng).",
+        )
+
+    job_id = new_job_id()
+    paths = job_paths(settings_jobs_root(settings), job_id)
+    ensure_job_dirs(paths)
+    destination = input_path_with_ext(paths, original_name)
+    size = await _save_upload(file, destination, settings.max_upload_bytes)
+    if normalized_operation in {"protect", "unlock"} and password:
+        write_job_password(paths, password)
+
+    job = Job(
+        id=job_id,
+        type="pdf_tool",
+        status="queued",
+        api_key_id=auth.api_key.id if auth.api_key else None,
+        client_ip=auth.client_ip,
+        input_name=original_name,
+        input_size=size,
+        input_ext=extension,
+        target_format=normalized_operation,
+        ocr_language=(language or "ind+eng").strip() if normalized_operation == "ocr" else None,
+    )
+    return await _accept_job(
+        state=state,
+        session=session,
+        redis=redis,
+        auth=auth,
+        endpoint="pdf_tool",
+        job=job,
+    )
+
+
 def _job_response(job: Job) -> JobStatusResponse:
     download_url = f"/api/v1/download/{job.id}" if job.status == "done" else None
     return JobStatusResponse(
@@ -295,6 +381,7 @@ def _job_response(job: Job) -> JobStatusResponse:
         input_size=job.input_size,
         target_format=job.target_format,
         compression_level=job.compression_level,
+        ocr_language=job.ocr_language,
         output_name=job.output_name,
         output_size=job.output_size,
         error=job.error_message,
@@ -314,7 +401,7 @@ def _job_response(job: Job) -> JobStatusResponse:
 async def get_job(
     job_id: str,
     session: SessionDep,
-    auth: AuthContext = Depends(require_api_key),
+    auth: AuthContext = Depends(require_job_access),
 ) -> JobStatusResponse:
     job = session.get(Job, job_id)
     if job is None:
@@ -329,7 +416,7 @@ async def download_job(
     job_id: str,
     state: StateDep,
     session: SessionDep,
-    auth: AuthContext = Depends(require_api_key),
+    auth: AuthContext = Depends(require_job_access),
 ):
     job = session.get(Job, job_id)
     if job is None:

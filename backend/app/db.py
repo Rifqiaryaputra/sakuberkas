@@ -45,9 +45,16 @@ class Job(SQLModel, table=True):
     input_ext: str = ""
     target_format: str | None = None
     compression_level: str | None = None
+    # `pdf_tool` jobs: target_format holds the operation (protect/unlock/ocr/repair).
+    # Passwords are never persisted in the database; they are written to the
+    # job workspace as a 0600 file and deleted right after the job runs.
+    ocr_language: str | None = None
     output_name: str | None = None
     output_size: int | None = None
     error_message: str | None = None
+    # SHA-256 of the per-job access token issued to unauthenticated (public
+    # web) clients so they can poll status and download the result.
+    public_token_hash: str | None = Field(default=None, index=True)
     created_at: datetime = Field(default_factory=utcnow)
     started_at: datetime | None = None
     finished_at: datetime | None = None

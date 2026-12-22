@@ -14,8 +14,10 @@ class JobStatusResponse(BaseModel):
     status: Literal["queued", "processing", "done", "failed"]
     input_name: str
     input_size: int
+    # For `convert`: target extension; for `pdf_tool`: operation name.
     target_format: str | None = None
     compression_level: str | None = None
+    ocr_language: str | None = None
     output_name: str | None = None
     output_size: int | None = None
     error: str | None = None
@@ -38,6 +40,9 @@ class JobAcceptedResponse(BaseModel):
     status: Literal["queued"] = "queued"
     queue: QueueInfo
     message: str = "Job masuk antrean. Pantau status lewat GET /api/v1/jobs/{id}."
+    # Returned only for public (no API key) jobs; send as `X-Job-Token` when
+    # polling/downloading. API-key jobs are accessed with the same X-API-Key.
+    job_token: str | None = Field(default=None, alias="jobToken")
 
     model_config = {"populate_by_name": True}
 

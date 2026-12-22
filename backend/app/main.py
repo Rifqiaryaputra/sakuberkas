@@ -45,7 +45,7 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
         allow_origins=config.cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["X-API-Key", "X-Turnstile-Token", "Content-Type"],
+        allow_headers=["X-API-Key", "X-Job-Token", "X-Turnstile-Token", "Content-Type"],
         expose_headers=["X-RateLimit-Remaining", "Content-Disposition"],
         max_age=600,
     )

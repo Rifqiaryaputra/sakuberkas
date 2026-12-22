@@ -386,3 +386,47 @@ def process_compress(
     else:
         raise ProcessingError(f"Compression is not supported for {source_ext}")
     return ProcessingResult(output_path=output, output_name=output.name)
+
+
+def process_pdf_tool(
+    source: Path,
+    job_output_dir: Path,
+    original_name: str,
+    operation: str,
+    settings: Settings,
+    *,
+    password: str | None = None,
+    language: str | None = None,
+) -> ProcessingResult:
+    """Run a PDF Studio security/optimisation operation (pikepdf/OCRmyPDF)."""
+
+    from app import pdf_tools  # lazy import keeps pikepdf out of API startup
+
+    op = operation.strip().lower()
+    if op not in {"protect", "unlock", "ocr", "repair"}:
+        raise ProcessingError(f"Operasi PDF tidak dikenal: {operation}")
+    output_dir = job_output_dir / "output"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    stem = Path(original_name).stem or "sakuberkas"
+    suffix_map = {
+        "protect": "_protected",
+        "unlock": "_unlocked",
+        "ocr": "_ocr",
+        "repair": "_repaired",
+    }
+    destination = output_dir / f"{stem}{suffix_map[op]}.pdf"
+
+    if op == "protect":
+        output = pdf_tools.protect_pdf(source, destination, password or "")
+    elif op == "unlock":
+        output = pdf_tools.unlock_pdf(source, destination, password)
+    elif op == "ocr":
+        output = pdf_tools.ocr_pdf(
+            source,
+            destination,
+            language or pdf_tools.DEFAULT_OCR_LANGUAGE,
+            settings,
+        )
+    else:  # repair
+        output = pdf_tools.repair_pdf(source, destination)
+    return ProcessingResult(output_path=output, output_name=output.name)
