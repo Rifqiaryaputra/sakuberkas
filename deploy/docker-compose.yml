@@ -1,0 +1,140 @@
+# SakuBerkas deployment stack (Proxmox CT 105, Opsi A).
+#
+# Prasyarat:
+#   1. Build frontend statis terlebih dahulu: `cd frontend && npm ci && npm run build`
+#      (menghasilkan `frontend/out/` yang di-mount ke container Nginx).
+#   2. Salin `deploy/.env.example` menjadi `deploy/.env`, lalu isi variabel rahasia.
+#   3. `cd deploy && docker compose up -d --build`
+#
+# Resource limit di bawah dirancang untuk CT 105 (2-3 vCPU, 3-4 GB RAM, swap 1 GB).
+# Total limit CPU = 2.95 vCPU dan memori = ~2.9 GB; sesuaikan bila CT diubah.
+
+x-backend-environment: &backend-environment
+  SAKUBERKAS_ENVIRONMENT: ${SAKUBERKAS_ENVIRONMENT:-production}
+  SAKUBERKAS_LOG_LEVEL: ${SAKUBERKAS_LOG_LEVEL:-INFO}
+  # Shared SQLite + workspace sementara untuk api dan worker (lihat volumes).
+  SAKUBERKAS_DATABASE_URL: sqlite:////app/data/sakuberkas.db
+  SAKUBERKAS_REDIS_URL: redis://redis:6379/0
+  SAKUBERKAS_JOBS_ROOT: /tmp/sakuberkas_jobs
+  SAKUBERKAS_ARQ_QUEUE_NAME: ${SAKUBERKAS_ARQ_QUEUE_NAME:-sakuberkas:jobs}
+  SAKUBERKAS_ARQ_MAX_JOBS: ${SAKUBERKAS_ARQ_MAX_JOBS:-2}
+  SAKUBERKAS_ARQ_JOB_TIMEOUT: ${SAKUBERKAS_ARQ_JOB_TIMEOUT:-300}
+  SAKUBERKAS_ARQ_KEEP_RESULT: ${SAKUBERKAS_ARQ_KEEP_RESULT:-86400}
+  SAKUBERKAS_MAX_UPLOAD_BYTES: ${SAKUBERKAS_MAX_UPLOAD_BYTES:-52428800}
+  SAKUBERKAS_API_KEY_CACHE_TTL_SECONDS: ${SAKUBERKAS_API_KEY_CACHE_TTL_SECONDS:-300}
+  SAKUBERKAS_API_RATE_LIMIT_PER_MIN: ${SAKUBERKAS_API_RATE_LIMIT_PER_MIN:-30}
+  SAKUBERKAS_API_MONTHLY_QUOTA: ${SAKUBERKAS_API_MONTHLY_QUOTA:-500}
+  SAKUBERKAS_PUBLIC_RATE_LIMIT_PER_HOUR: ${SAKUBERKAS_PUBLIC_RATE_LIMIT_PER_HOUR:-15}
+  SAKUBERKAS_REQUIRE_TURNSTILE: ${SAKUBERKAS_REQUIRE_TURNSTILE:-false}
+  SAKUBERKAS_TURNSTILE_SECRET: ${SAKUBERKAS_TURNSTILE_SECRET:-}
+  SAKUBERKAS_TURNSTILE_VERIFY_URL: ${SAKUBERKAS_TURNSTILE_VERIFY_URL:-https://challenges.cloudflare.com/turnstile/v0/siteverify}
+  SAKUBERKAS_TURNSTILE_TIMEOUT_SECONDS: ${SAKUBERKAS_TURNSTILE_TIMEOUT_SECONDS:-5}
+  SAKUBERKAS_CORS_ORIGINS: '${SAKUBERKAS_CORS_ORIGINS:-["https://sakuberkas.example.com"]}'
+  SAKUBERKAS_JOB_TTL_MINUTES: ${SAKUBERKAS_JOB_TTL_MINUTES:-30}
+  SAKUBERKAS_CLEANUP_INTERVAL_MINUTES: ${SAKUBERKAS_CLEANUP_INTERVAL_MINUTES:-10}
+  SAKUBERKAS_LIBREOFFICE_BIN: soffice
+  SAKUBERKAS_GHOSTSCRIPT_BIN: gs
+  SAKUBERKAS_SUBPROCESS_TIMEOUT_SECONDS: ${SAKUBERKAS_SUBPROCESS_TIMEOUT_SECONDS:-180}
+
+x-backend-base: &backend-base
+  image: sakuberkas-backend:latest
+  build:
+    context: ../backend
+    dockerfile: Dockerfile
+  environment: *backend-environment
+  restart: unless-stopped
+  volumes:
+    - sakuberkas_data:/app/data
+    - sakuberkas_jobs:/tmp/sakuberkas_jobs
+
+services:
+  frontend:
+    image: nginx:1.27-alpine
+    container_name: sakuberkas-frontend
+    restart: unless-stopped
+    ports:
+      # Hanya bind ke loopback CT; akses publik lewat cloudflared.
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
+    volumes:
+      - ../frontend/out:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    cpus: 0.10
+    mem_limit: 96m
+
+  api:
+    <<: *backend-base
+    container_name: sakuberkas-api
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    expose:
+      - "8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    cpus: 0.50
+    mem_limit: 512m
+
+  worker:
+    <<: *backend-base
+    container_name: sakuberkas-worker
+    init: true
+    command: ["arq", "app.worker.WorkerSettings"]
+    shm_size: 256m
+    depends_on:
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    cpus: 2.0
+    mem_limit: 2g
+
+  redis:
+    image: redis:7-alpine
+    container_name: sakuberkas-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    cpus: 0.25
+    mem_limit: 128m
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: sakuberkas-cloudflared
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_TUNNEL_TOKEN:-}"]
+    depends_on:
+      frontend:
+        condition: service_healthy
+    cpus: 0.10
+    mem_limit: 128m
+
+volumes:
+  sakuberkas_data:
+  sakuberkas_jobs:
+  redis_data:
