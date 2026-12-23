@@ -128,6 +128,7 @@ PDF2DOCX_TUNING = {
     "multi_processing": False,
 }
 
+
 def convert_pdf_to_docx_libreoffice(
     source: Path, destination: Path, settings: Settings | None = None
 ) -> Path:
@@ -172,16 +173,17 @@ def convert_pdf_to_docx_libreoffice(
         raise ProcessingError("PDF to Word conversion produced no output")
     return destination
 
+
 def convert_pdf_to_docx(
     source: Path,
     destination: Path,
     *,
-    engine: str = "pdf2docx",
+    engine: str = "libreoffice",
     settings: Settings | None = None,
 ) -> Path:
-    """Convert a PDF to DOCX using pdf2docx (default) or LibreOffice."""
+    """Convert a PDF to DOCX using LibreOffice (default) or pdf2docx."""
 
-    normalized_engine = (engine or "pdf2docx").strip().lower()
+    normalized_engine = (engine or "libreoffice").strip().lower()
     if normalized_engine == "libreoffice":
         return convert_pdf_to_docx_libreoffice(source, destination, settings)
     if normalized_engine != "pdf2docx":
@@ -204,11 +206,12 @@ def convert_pdf_to_docx(
         raise ProcessingError("PDF to Word conversion produced no output")
     return destination
 
+
 def pdf_to_docx(
     source: Path,
     destination: Path,
     *,
-    engine: str = "pdf2docx",
+    engine: str = "libreoffice",
     settings: Settings | None = None,
 ) -> Path:
     return convert_pdf_to_docx(source, destination, engine=engine, settings=settings)
@@ -434,7 +437,7 @@ def process_convert(
         output = convert_pdf_to_docx(
             source,
             output_dir / f"{stem}.docx",
-            engine=rule.engine,
+            engine="libreoffice",
             settings=settings,
         )
     elif rule.kind == "pdf_to_office" and target_normalized == "xlsx":
