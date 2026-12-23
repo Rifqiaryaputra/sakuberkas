@@ -178,12 +178,12 @@ def convert_pdf_to_docx(
     source: Path,
     destination: Path,
     *,
-    engine: str = "libreoffice",
+    engine: str = "pdf2docx",
     settings: Settings | None = None,
 ) -> Path:
-    """Convert a PDF to DOCX using LibreOffice (default) or pdf2docx."""
+    """Convert a PDF to DOCX using pdf2docx (default) or LibreOffice."""
 
-    normalized_engine = (engine or "libreoffice").strip().lower()
+    normalized_engine = (engine or "pdf2docx").strip().lower()
     if normalized_engine == "libreoffice":
         return convert_pdf_to_docx_libreoffice(source, destination, settings)
     if normalized_engine != "pdf2docx":
@@ -211,7 +211,7 @@ def pdf_to_docx(
     source: Path,
     destination: Path,
     *,
-    engine: str = "libreoffice",
+    engine: str = "pdf2docx",
     settings: Settings | None = None,
 ) -> Path:
     return convert_pdf_to_docx(source, destination, engine=engine, settings=settings)
@@ -437,7 +437,7 @@ def process_convert(
         output = convert_pdf_to_docx(
             source,
             output_dir / f"{stem}.docx",
-            engine="libreoffice",
+            engine="pdf2docx",
             settings=settings,
         )
     elif rule.kind == "pdf_to_office" and target_normalized == "xlsx":
