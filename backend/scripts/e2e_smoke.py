@@ -5,7 +5,6 @@ from __future__ import annotations
 import io
 import time
 import zipfile
-from pathlib import Path
 
 import httpx
 from PIL import Image
@@ -151,9 +150,13 @@ def main() -> None:
         assert status["status"] == "done", status
         compressed = download(client, job)
         print(f"  done output={status['output_name']} bytes={len(source)} -> {len(compressed)}")
-        with zipfile.ZipFile(io.BytesIO(source)) as before, zipfile.ZipFile(io.BytesIO(compressed)) as after:
+        with zipfile.ZipFile(io.BytesIO(source)) as before, zipfile.ZipFile(
+            io.BytesIO(compressed)
+        ) as after:
             assert before.read("word/document.xml") == after.read("word/document.xml")
-            assert len(after.read("word/media/image1.jpg")) < len(before.read("word/media/image1.jpg"))
+            before_media = before.read("word/media/image1.jpg")
+            after_media = after.read("word/media/image1.jpg")
+            assert len(after_media) < len(before_media)
 
         print("9. PDF protect (pikepdf AES-256) -> unlock roundtrip")
         job = submit(client, "pdf-tool", "rahasia.pdf", make_pdf(), {

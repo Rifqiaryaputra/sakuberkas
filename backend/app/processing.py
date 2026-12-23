@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import logging
+import os
 import shutil
 import subprocess
 import tempfile
@@ -118,18 +119,99 @@ def run_libreoffice_convert(
     return expected
 
 
-def pdf_to_docx(source: Path, destination: Path) -> Path:
-    from pdf2docx import Converter  # lazy import; heavy native dependency
+PDF2DOCX_TUNING = {
+    "connected_border_tolerance": 2.0,
+    "min_border_clearance": 1.0,
+    "line_overlap_threshold": 0.9,
+    "line_break_free_space_ratio": 0.1,
+    "new_paragraph_free_space_ratio": 0.85,
+    "multi_processing": False,
+}
 
+def convert_pdf_to_docx_libreoffice(
+    source: Path, destination: Path, settings: Settings | None = None
+) -> Path:
+    """Convert a PDF to DOCX with LibreOffice Writer's PDF import filter."""
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    profile_root = Path(tempfile.mkdtemp(prefix="sakuberkas-lo-"))
+    profile = profile_root / "profile"
+    profile.mkdir(parents=True, exist_ok=True)
+    binary = os.environ.get("SAKUBERKAS_LIBREOFFICE_BIN") or (
+        settings.libreoffice_bin if settings is not None else "soffice"
+    )
+    timeout = settings.subprocess_timeout_seconds if settings is not None else 180
+    command = [
+        binary,
+        "--headless",
+        f"-env:UserInstallation={_file_uri(profile)}",
+        "--infilter=writer_pdf_import",
+        "--convert-to",
+        "docx",
+        "--outdir",
+        str(destination.parent),
+        str(source),
+    ]
     try:
-        cv = Converter(str(source))
-        cv.convert(str(destination))
-        cv.close()
-    except Exception as exc:  # pragma: no cover - pdf2docx raises many types
-        raise ProcessingError("PDF to Word conversion failed") from exc
+        completed = _run(command, timeout)
+    finally:
+        shutil.rmtree(profile_root, ignore_errors=True)
+    produced = destination.parent / f"{source.stem}.docx"
+    if completed.returncode != 0:
+        stderr = (completed.stderr or "").strip().splitlines()[-3:]
+        raise ProcessingError(
+            "LibreOffice PDF to Word conversion failed"
+            + (f": {' '.join(stderr)}" if stderr else "")
+        )
+    if produced.exists():
+        if produced.resolve() != destination.resolve():
+            if destination.exists():
+                destination.unlink()
+            produced.replace(destination)
     if not destination.exists():
         raise ProcessingError("PDF to Word conversion produced no output")
     return destination
+
+def convert_pdf_to_docx(
+    source: Path,
+    destination: Path,
+    *,
+    engine: str = "pdf2docx",
+    settings: Settings | None = None,
+) -> Path:
+    """Convert a PDF to DOCX using pdf2docx (default) or LibreOffice."""
+
+    normalized_engine = (engine or "pdf2docx").strip().lower()
+    if normalized_engine == "libreoffice":
+        return convert_pdf_to_docx_libreoffice(source, destination, settings)
+    if normalized_engine != "pdf2docx":
+        raise ProcessingError(f"Unsupported PDF to Word engine: {engine}")
+    from pdf2docx import Converter  # lazy import; heavy native dependency
+
+    converter = None
+    try:
+        converter = Converter(str(source))
+        converter.convert(str(destination), **PDF2DOCX_TUNING)
+    except Exception as exc:  # pragma: no cover - pdf2docx raises many types
+        raise ProcessingError("PDF to Word conversion failed") from exc
+    finally:
+        if converter is not None:
+            try:
+                converter.close()
+            except Exception:  # pragma: no cover - cleanup best effort
+                logger.debug("failed to close pdf2docx converter", exc_info=True)
+    if not destination.exists():
+        raise ProcessingError("PDF to Word conversion produced no output")
+    return destination
+
+def pdf_to_docx(
+    source: Path,
+    destination: Path,
+    *,
+    engine: str = "pdf2docx",
+    settings: Settings | None = None,
+) -> Path:
+    return convert_pdf_to_docx(source, destination, engine=engine, settings=settings)
 
 
 def pdf_to_xlsx(source: Path, destination: Path) -> Path:
@@ -349,7 +431,12 @@ def process_convert(
     if rule.kind == "office_to_pdf":
         output = run_libreoffice_convert(source, output_dir, "pdf", settings, output_stem=stem)
     elif rule.kind == "pdf_to_office" and target_normalized == "docx":
-        output = pdf_to_docx(source, output_dir / f"{stem}.docx")
+        output = convert_pdf_to_docx(
+            source,
+            output_dir / f"{stem}.docx",
+            engine=rule.engine,
+            settings=settings,
+        )
     elif rule.kind == "pdf_to_office" and target_normalized == "xlsx":
         output = pdf_to_xlsx(source, output_dir / f"{stem}.xlsx")
     elif rule.kind == "pdf_to_markdown":
