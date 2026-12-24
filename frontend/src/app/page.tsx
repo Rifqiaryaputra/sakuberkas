@@ -74,11 +74,11 @@ function PocketHeroIllustration() {
       className="relative mx-auto w-full max-w-[420px] select-none lg:max-w-[480px]"
       aria-hidden="true"
     >
-      <div className="relative h-[300px] sm:h-[340px]">
+      <div className="relative h-[300px] overflow-hidden sm:h-[340px]">
         <div className="absolute inset-x-8 bottom-12 h-44 rounded-full bg-mirai-100/70 blur-2xl dark:bg-mirai-500/10" />
 
         {/* Kiri: DOCX */}
-        <div className="absolute bottom-[150px] left-[2%] z-10 w-[32%] -rotate-6 rounded-xl border border-slate-200 bg-white p-3 shadow-lg shadow-slate-900/5 dark:border-slate-700 dark:bg-surface-dark sm:p-4">
+        <div className="absolute bottom-[108px] left-[2%] z-10 w-[32%] -rotate-6 rounded-xl border border-slate-200 bg-white p-3 shadow-lg shadow-slate-900/5 dark:border-slate-700 dark:bg-surface-dark sm:bottom-[112px] sm:p-4">
           <span className="inline-block rounded bg-sky-50 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-sky-600 dark:bg-sky-500/15 dark:text-sky-300 sm:text-[10px]">
             DOCX
           </span>
@@ -89,7 +89,7 @@ function PocketHeroIllustration() {
         </div>
 
         {/* Tengah: PDF */}
-        <div className="absolute bottom-[138px] left-1/2 z-10 w-[36%] -translate-x-1/2 rounded-xl border border-mirai-200 bg-white p-3.5 shadow-xl shadow-mirai-500/10 dark:border-mirai-500/40 dark:bg-surface-dark sm:p-4">
+        <div className="absolute bottom-[124px] left-1/2 z-10 w-[36%] -translate-x-1/2 rounded-xl border border-mirai-200 bg-white p-3.5 shadow-xl shadow-mirai-500/10 dark:border-mirai-500/40 dark:bg-surface-dark sm:bottom-[130px] sm:p-4">
           <span className="inline-block rounded bg-rose-50 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-rose-600 dark:bg-rose-500/15 dark:text-rose-300 sm:text-[10px]">
             PDF
           </span>
@@ -100,7 +100,7 @@ function PocketHeroIllustration() {
         </div>
 
         {/* Kanan: JPG */}
-        <div className="absolute bottom-[150px] right-[2%] z-10 w-[32%] rotate-6 rounded-xl border border-slate-200 bg-white p-3 shadow-lg shadow-slate-900/5 dark:border-slate-700 dark:bg-surface-dark sm:p-4">
+        <div className="absolute bottom-[108px] right-[2%] z-10 w-[32%] rotate-6 rounded-xl border border-slate-200 bg-white p-3 shadow-lg shadow-slate-900/5 dark:border-slate-700 dark:bg-surface-dark sm:bottom-[112px] sm:p-4">
           <span className="inline-block rounded bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-amber-600 dark:bg-amber-500/15 dark:text-amber-300 sm:text-[10px]">
             JPG
           </span>
@@ -111,14 +111,17 @@ function PocketHeroIllustration() {
         </div>
 
         {/* Saku */}
-        <div className="absolute inset-x-0 bottom-0 z-20 h-[200px] overflow-hidden rounded-t-[28px] rounded-b-[48px] bg-mirai-500 shadow-xl shadow-mirai-500/25 sm:h-[220px]">
-          <div className="absolute inset-2.5 rounded-t-[20px] rounded-b-[40px] border-2 border-dashed border-white/50" />
-          <div className="absolute inset-x-0 bottom-9 text-center">
+        <div className="absolute inset-x-0 bottom-0 z-20 h-[135px] overflow-hidden rounded-t-[24px] rounded-b-[48px] bg-mirai-500 shadow-xl shadow-mirai-500/25 sm:h-[145px]">
+          <div className="absolute inset-2.5 rounded-t-[18px] rounded-b-[40px] border-2 border-dashed border-white/50" />
+          <div className="absolute inset-x-0 bottom-8 text-center sm:bottom-9">
             <span className="text-base font-extrabold tracking-wide text-white/90 sm:text-lg">
               SakuBerkas
             </span>
           </div>
         </div>
+
+        {/* Lengkung bibir saku di tengah */}
+        <div className="absolute bottom-[127px] left-1/2 z-30 h-4 w-28 -translate-x-1/2 rounded-full bg-canvas-light dark:bg-canvas-dark sm:bottom-[137px] sm:w-32" />
       </div>
     </div>
   );
