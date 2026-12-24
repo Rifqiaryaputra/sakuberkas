@@ -1,14 +1,27 @@
 'use client';
 
-import { ChangeEvent, DragEvent, MouseEvent, useMemo, useRef, useState } from 'react';
+import {
+  ChangeEvent,
+  DragEvent,
+  MouseEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import type { LucideIcon } from 'lucide-react';
 import {
   ArrowLeftRight,
   ArrowRight,
   Check,
+  ChevronDown,
   Download,
+  FileSpreadsheet,
   FileText,
+  Image as ImageIcon,
   Info,
   LoaderCircle,
+  Presentation,
   Trash2,
   TriangleAlert,
   UploadCloud,
@@ -117,22 +130,94 @@ function triggerBlobDownload(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-function SelectChevron({ accent = false }: { accent?: boolean }) {
-  return (
-    <svg
-      className={cn(
-        'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4',
-        accent ? 'text-mirai-500 dark:text-mirai-200' : 'text-slate-400 dark:text-slate-500',
-      )}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-    >
-      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-    </svg>
-  );
+interface FormatVisual {
+  badge: string;
+  iconBox: string;
+  activeBorder: string;
+  icon: LucideIcon;
+}
+
+const FORMAT_VISUALS: Record<
+  'pdf' | 'docx' | 'xlsx' | 'pptx' | 'image' | 'md' | 'auto',
+  FormatVisual
+> = {
+  pdf: {
+    badge: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+    iconBox: 'bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300',
+    activeBorder: 'border-rose-300/90 dark:border-rose-400/60',
+    icon: FileText,
+  },
+  docx: {
+    badge: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
+    iconBox: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300',
+    activeBorder: 'border-indigo-300/90 dark:border-indigo-400/60',
+    icon: FileText,
+  },
+  xlsx: {
+    badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+    iconBox: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300',
+    activeBorder: 'border-emerald-300/90 dark:border-emerald-400/60',
+    icon: FileSpreadsheet,
+  },
+  pptx: {
+    badge: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+    iconBox: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300',
+    activeBorder: 'border-amber-300/90 dark:border-amber-400/60',
+    icon: Presentation,
+  },
+  image: {
+    badge: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
+    iconBox: 'bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300',
+    activeBorder: 'border-sky-300/90 dark:border-sky-400/60',
+    icon: ImageIcon,
+  },
+  md: {
+    badge: 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
+    iconBox: 'bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300',
+    activeBorder: 'border-violet-300/90 dark:border-violet-400/60',
+    icon: FileText,
+  },
+  auto: {
+    badge: 'bg-mirai-100 text-mirai-700 dark:bg-mirai-500/15 dark:text-mirai-200',
+    iconBox: 'bg-mirai-50 text-mirai-600 dark:bg-mirai-500/15 dark:text-mirai-200',
+    activeBorder: 'border-mirai-300 dark:border-mirai-500/60',
+    icon: FileText,
+  },
+};
+
+function visualFor(format: FormatId): FormatVisual {
+  if (format === 'pdf') return FORMAT_VISUALS.pdf;
+  if (format === 'docx' || format === 'doc') return FORMAT_VISUALS.docx;
+  if (format === 'xlsx' || format === 'xls') return FORMAT_VISUALS.xlsx;
+  if (format === 'pptx' || format === 'ppt') return FORMAT_VISUALS.pptx;
+  if (format === 'jpg' || format === 'jpeg' || format === 'png' || format === 'webp') {
+    return FORMAT_VISUALS.image;
+  }
+  if (format === 'md') return FORMAT_VISUALS.md;
+  return FORMAT_VISUALS.auto;
+}
+
+function tileExtension(format: FormatId): string {
+  return format.toUpperCase();
+}
+
+const FORMAT_NAMES: Partial<Record<FormatId, string>> = {
+  auto: 'Deteksi Otomatis',
+  pdf: 'PDF',
+  docx: 'Word',
+  doc: 'Word 97',
+  xlsx: 'Excel',
+  xls: 'Excel 97',
+  pptx: 'PowerPoint',
+  ppt: 'PowerPoint 97',
+  jpg: 'Gambar JPG',
+  png: 'Gambar PNG',
+  webp: 'Gambar WebP',
+  md: 'Markdown',
+};
+
+function tileName(format: FormatId): string {
+  return FORMAT_NAMES[format] ?? format.toUpperCase();
 }
 
 export function KonversiWorkspace() {
@@ -152,10 +237,39 @@ export function KonversiWorkspace() {
   const [isDragging, setIsDragging] = useState(false);
   const [queueNote, setQueueNote] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [fromOpen, setFromOpen] = useState(false);
+  const [toOpen, setToOpen] = useState(false);
+  const [swapTurns, setSwapTurns] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragDepthRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  const fromSelectorRef = useRef<HTMLDivElement>(null);
+  const toSelectorRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!fromOpen && !toOpen) return;
+
+    function handleDocumentMouseDown(event: globalThis.MouseEvent) {
+      const target = event.target as Node;
+      if (fromOpen && !fromSelectorRef.current?.contains(target)) setFromOpen(false);
+      if (toOpen && !toSelectorRef.current?.contains(target)) setToOpen(false);
+    }
+
+    function handleDocumentKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setFromOpen(false);
+        setToOpen(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handleDocumentMouseDown);
+    document.addEventListener('keydown', handleDocumentKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleDocumentMouseDown);
+      document.removeEventListener('keydown', handleDocumentKeyDown);
+    };
+  }, [fromOpen, toOpen]);
 
   // Source format that should be used for the conversion.
   const effectiveSource: FormatId = useMemo(() => {
@@ -263,6 +377,7 @@ export function KonversiWorkspace() {
   }
 
   function handleSwap() {
+    setSwapTurns((turns) => turns + 1);
     if (fromFormat === 'auto') {
       // Swap uses the detected format when DARI is "Deteksi Otomatis".
       const effective = detectedFormat ?? 'pdf';
@@ -499,6 +614,11 @@ export function KonversiWorkspace() {
   const showOfficeNote = compressEnabled && isOfficeTarget;
   const pdfOfficeNote =
     effectiveSource === 'pdf' ? (PDF_TO_OFFICE_NOTES[toFormat] ?? null) : null;
+  const fromVisual = visualFor(fromFormat);
+  const toVisual = visualFor(toFormat);
+  const fileVisual = visualFor(detectedFormat ?? fromFormat);
+  const FromIcon = fromVisual.icon;
+  const ToIcon = toVisual.icon;
 
   return (
     <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-10 pb-12">
@@ -515,299 +635,377 @@ export function KonversiWorkspace() {
         </p>
       </div>
 
-      <section className="bg-white dark:bg-surface-dark border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-        {/* Top format selector bar */}
-        <div className="px-3.5 sm:px-6 py-3.5 border-b border-slate-100 dark:border-slate-800/80 grid grid-cols-[1fr_auto_1fr] items-end sm:items-center gap-2 sm:gap-4">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2.5 min-w-0">
-            <label
-              htmlFor="select-from"
-              className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 shrink-0 pl-0.5 sm:pl-0"
-            >
-              Dari
-            </label>
-            <div className="relative w-full sm:w-52">
-              <select
-                id="select-from"
-                value={fromFormat}
-                onChange={(event) => handleFromChange(event.target.value as FormatId)}
-                className="appearance-none w-full h-10 sm:h-9 pl-3 pr-9 text-xs sm:text-sm font-medium rounded-xl bg-slate-50 dark:bg-canvas-dark border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-mirai-500/30 focus:border-mirai-500 cursor-pointer truncate"
-              >
-                {SOURCE_FORMATS.map((option) => (
-                  <option key={option} value={option}>
-                    {SOURCE_LABEL[option] ?? option}
-                  </option>
-                ))}
-              </select>
-              <SelectChevron />
-            </div>
+      <section className="bg-white dark:bg-surface-dark border border-slate-200/80 dark:border-slate-800 rounded-3xl shadow-[0_4px_24px_rgba(15,23,42,0.04)] overflow-visible">
+        {/* Bagian atas: panggung format visual */}
+        <div className="stage-grid relative rounded-t-3xl px-4 sm:px-8 py-8 sm:py-10 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-[#11141c] overflow-visible">
+          <div className="pointer-events-none absolute inset-0 rounded-t-3xl overflow-hidden" aria-hidden="true">
+            <div className="orbit-ring absolute left-1/2 top-1/2 h-[260px] w-[260px] rounded-full border border-mirai-200/60 dark:border-mirai-500/20 sm:h-[340px] sm:w-[340px]" />
+            <div className="orbit-ring absolute left-1/2 top-1/2 h-[380px] w-[380px] rounded-full border border-mirai-200/40 dark:border-mirai-500/10 sm:h-[500px] sm:w-[500px]" />
           </div>
 
-          <button
-            id="btn-swap"
-            type="button"
-            title="Tukar format"
-            aria-label="Tukar format"
-            onClick={handleSwap}
-            className="self-center w-10 h-10 sm:w-9 sm:h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-canvas-dark hover:bg-mirai-50 dark:hover:bg-mirai-500/15 hover:border-mirai-200 hover:text-mirai-600 dark:hover:text-mirai-200 text-slate-500 dark:text-slate-400 flex items-center justify-center transition-all active:scale-95 shrink-0"
-          >
-            <ArrowLeftRight className="w-4 h-4" aria-hidden="true" />
-          </button>
-
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-1 sm:gap-2.5 min-w-0">
-            <label
-              htmlFor="select-to"
-              className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 shrink-0 pl-0.5 sm:pl-0"
-            >
-              Ke
-            </label>
-            <div className="relative w-full sm:w-52">
-              <select
-                id="select-to"
-                value={toFormat}
-                onChange={(event) => handleToChange(event.target.value as FormatId)}
-                className="appearance-none w-full h-10 sm:h-9 pl-3 pr-9 text-xs sm:text-sm font-semibold rounded-xl bg-mirai-50 dark:bg-mirai-500/15 border border-mirai-200 dark:border-mirai-500/30 text-mirai-700 dark:text-mirai-200 focus:outline-none focus:ring-2 focus:ring-mirai-500/30 focus:border-mirai-500 cursor-pointer truncate"
+          <div className="relative z-20 max-w-xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center gap-2.5 sm:gap-6">
+            {/* Kartu kiri: DARI */}
+            <div ref={fromSelectorRef} className="relative z-30">
+              <span className="mb-2 block text-center text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">
+                DARI
+              </span>
+              <button
+                id="select-from"
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={fromOpen}
+                onClick={() => {
+                  setFromOpen((open) => !open);
+                  setToOpen(false);
+                }}
+                className={cn(
+                  'format-tile relative mx-auto flex min-h-[116px] w-full max-w-[168px] flex-col items-center justify-center rounded-2xl border bg-white p-3 pb-7 dark:bg-[#1c212e] sm:aspect-square sm:p-5',
+                  fromOpen
+                    ? 'border-mirai-300 shadow-md dark:border-mirai-500/60'
+                    : 'border-slate-200 dark:border-slate-700',
+                )}
               >
-                {TARGET_FORMATS.map((option) => {
-                  const disabled = !isSameFormat && !supportedTargets.includes(option);
-                  return (
-                    <option key={option} value={option} disabled={disabled}>
-                      {TARGET_LABEL[option] ?? option}
-                      {disabled ? ' — belum didukung' : ''}
-                    </option>
-                  );
-                })}
-              </select>
-              <SelectChevron accent />
+                <span
+                  className={cn(
+                    'mb-2 flex h-9 w-9 items-center justify-center rounded-xl sm:h-11 sm:w-11',
+                    fromVisual.iconBox,
+                  )}
+                >
+                  <FromIcon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
+                  {tileExtension(fromFormat)}
+                </span>
+                <span className="hidden sm:block mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 text-center leading-tight">
+                  {tileName(fromFormat)}
+                </span>
+                <ChevronDown
+                  className={cn(
+                    'absolute bottom-2 right-2 h-4 w-4 text-slate-400 dark:text-slate-500 transition-transform',
+                    fromOpen && 'rotate-180',
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {fromOpen ? (
+                <div className="absolute left-0 top-full z-50 mt-2 w-48 sm:left-1/2 sm:w-52 sm:-translate-x-1/2">
+                  <div
+                    role="listbox"
+                    aria-label="Pilih format asal"
+                    className="popover-open max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-[#1c212e]"
+                  >
+                    {SOURCE_FORMATS.map((option) => {
+                      const visual = visualFor(option);
+                      const Icon = visual.icon;
+                      const active = fromFormat === option;
+                      return (
+                        <button
+                          key={option}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => {
+                            handleFromChange(option);
+                            setFromOpen(false);
+                          }}
+                          className={cn(
+                            'flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition-colors',
+                            active
+                              ? 'bg-mirai-50 text-mirai-700 dark:bg-mirai-500/15 dark:text-mirai-200'
+                              : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800',
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
+                              visual.iconBox,
+                            )}
+                          >
+                            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0 flex-1 truncate">
+                            {SOURCE_LABEL[option] ?? option}
+                          </span>
+                          {active ? (
+                            <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            {/* Tombol tukar */}
+            <div className="relative flex items-center justify-center">
+              <span
+                className="pointer-events-none absolute left-1/2 top-1/2 hidden h-px w-[calc(100%+3rem)] -translate-x-1/2 -translate-y-1/2 bg-slate-200 dark:bg-slate-700 sm:block"
+                aria-hidden="true"
+              />
+              <button
+                id="btn-swap"
+                type="button"
+                title="Tukar format"
+                aria-label="Tukar format"
+                onClick={handleSwap}
+                className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition-all hover:border-mirai-200 hover:bg-mirai-50 hover:text-mirai-600 active:scale-95 dark:border-slate-700 dark:bg-[#1c212e] dark:text-slate-400 dark:hover:border-mirai-500/40 dark:hover:bg-mirai-500/15 dark:hover:text-mirai-200 sm:h-12 sm:w-12"
+              >
+                <ArrowLeftRight
+                  className="h-4 w-4 transition-transform duration-300 sm:h-5 sm:w-5"
+                  style={{ transform: `rotate(${swapTurns * 180}deg)` }}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+
+            {/* Kartu kanan: KE */}
+            <div ref={toSelectorRef} className="relative z-30">
+              <span className="mb-2 block text-center text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">
+                KE
+              </span>
+              <button
+                id="select-to"
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={toOpen}
+                onClick={() => {
+                  setToOpen((open) => !open);
+                  setFromOpen(false);
+                }}
+                className={cn(
+                  'format-tile relative mx-auto flex min-h-[116px] w-full max-w-[168px] flex-col items-center justify-center rounded-2xl border-2 bg-white p-3 pb-7 dark:bg-[#1c212e] sm:aspect-square sm:p-5',
+                  toVisual.activeBorder,
+                  toOpen && 'shadow-md',
+                )}
+              >
+                <span
+                  className={cn(
+                    'mb-2 flex h-9 w-9 items-center justify-center rounded-xl sm:h-11 sm:w-11',
+                    toVisual.iconBox,
+                  )}
+                >
+                  <ToIcon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
+                  {tileExtension(toFormat)}
+                </span>
+                <span className="hidden sm:block mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 text-center leading-tight">
+                  {tileName(toFormat)}
+                </span>
+                <ChevronDown
+                  className={cn(
+                    'absolute bottom-2 right-2 h-4 w-4 text-slate-400 dark:text-slate-500 transition-transform',
+                    toOpen && 'rotate-180',
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {toOpen ? (
+                <div className="absolute right-0 top-full z-50 mt-2 w-48 sm:right-auto sm:left-1/2 sm:w-52 sm:-translate-x-1/2">
+                  <div
+                    role="listbox"
+                    aria-label="Pilih format tujuan"
+                    className="popover-open max-h-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-[#1c212e]"
+                  >
+                    {TARGET_FORMATS.map((option) => {
+                      const visual = visualFor(option);
+                      const Icon = visual.icon;
+                      const active = toFormat === option;
+                      const disabled = !isSameFormat && !supportedTargets.includes(option);
+                      return (
+                        <button
+                          key={option}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          disabled={disabled}
+                          onClick={() => {
+                            handleToChange(option);
+                            setToOpen(false);
+                          }}
+                          className={cn(
+                            'flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+                            active
+                              ? 'bg-mirai-50 text-mirai-700 dark:bg-mirai-500/15 dark:text-mirai-200'
+                              : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800',
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
+                              visual.iconBox,
+                            )}
+                          >
+                            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0 flex-1 truncate">
+                            {TARGET_LABEL[option] ?? option}
+                            {disabled ? ' — belum didukung' : ''}
+                          </span>
+                          {active ? (
+                            <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
 
-        {/* Dual pane body */}
-        <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800/80">
-          {/* Left: input */}
-          <div
-            id="dropzone"
-            onClick={handleDropzoneClick}
-            onDragEnter={handleDragEnter}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            className={cn(
-              'p-4 sm:p-7 min-h-[260px] sm:min-h-[340px] flex flex-col justify-between cursor-pointer hover:bg-slate-50/50 dark:hover:bg-slate-800/15 transition-colors',
-              isDragging && 'bg-mirai-50/50 dark:bg-mirai-500/10',
-            )}
-          >
-            <input
-              ref={fileInputRef}
-              id="file-input"
-              type="file"
-              className="hidden"
-              accept={ACCEPT_ATTRIBUTE}
-              onChange={handleInputChange}
-            />
+        {/* Bagian bawah: upload & hasil */}
+        <div className="p-5 sm:p-8 max-w-3xl mx-auto space-y-5">
+          <input
+            ref={fileInputRef}
+            id="file-input"
+            type="file"
+            className="hidden"
+            accept={ACCEPT_ATTRIBUTE}
+            onChange={handleInputChange}
+          />
 
-            {!file ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-center py-8 px-4 rounded-2xl border-2 border-dashed border-slate-200/90 dark:border-slate-700/80 hover:border-mirai-400 dark:hover:border-mirai-500/70 transition-colors">
-                <div className="w-12 h-12 rounded-2xl bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200 flex items-center justify-center mb-3.5">
-                  <UploadCloud className="w-6 h-6" aria-hidden="true" />
-                </div>
-                <p className="text-sm font-bold text-slate-900 dark:text-white mb-1">
-                  Pilih atau seret dokumen ke sini
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  PDF, Word, Excel, PPT, JPG, PNG &amp; WebP (maks. 50 MB)
-                </p>
+          {pdfOfficeNote ? (
+            <div
+              id="pdf-office-notice"
+              role="note"
+              aria-live="polite"
+              className="flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-3 text-[11px] leading-relaxed text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200 sm:text-xs"
+            >
+              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <p>{pdfOfficeNote}</p>
+            </div>
+          ) : null}
+
+          {isSameFormat ? (
+            <div
+              id="same-format-warning"
+              role="alert"
+              className="flex items-center gap-2 rounded-xl border border-rose-200/90 bg-rose-50/80 px-3.5 py-3 text-xs font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+            >
+              <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Format asal dan tujuan sama. Pilih format tujuan lain.</span>
+            </div>
+          ) : null}
+
+          {file && !targetSupported && !isSameFormat ? (
+            <div
+              id="unsupported-warning"
+              role="alert"
+              className="flex items-center gap-2 rounded-xl border border-amber-200/90 bg-amber-50/80 px-3.5 py-3 text-xs font-medium text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+            >
+              <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                Konversi {effectiveSource.toUpperCase()} → {toFormat.toUpperCase()} belum didukung.
+              </span>
+            </div>
+          ) : null}
+
+          {!file ? (
+            <div
+              id="dropzone"
+              role="button"
+              tabIndex={0}
+              onClick={handleDropzoneClick}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
+              onDragEnter={handleDragEnter}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              className={cn(
+                'rounded-2xl border-2 border-dashed p-8 sm:p-10 text-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40',
+                isDragging
+                  ? 'border-mirai-400 bg-mirai-50/60 dark:border-mirai-500/70 dark:bg-mirai-500/10'
+                  : 'border-slate-200 bg-slate-50/40 hover:border-mirai-400 hover:bg-mirai-50/30 dark:border-slate-700 dark:bg-canvas-dark/30 dark:hover:border-mirai-500/60',
+              )}
+            >
+              <div className="mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-mirai-50 text-mirai-600 dark:bg-mirai-500/15 dark:text-mirai-200">
+                <UploadCloud className="h-6 w-6" aria-hidden="true" />
               </div>
-            ) : (
-              <div className="flex-1 flex flex-col justify-center gap-3 py-2">
-                <div className="p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 dark:bg-canvas-dark flex items-center gap-3">
-                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-mirai-500 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                    {extensionOf(file.name).toUpperCase() || 'FILE'}
-                  </div>
+              <p className="mb-1 text-sm font-bold text-slate-900 dark:text-white">
+                Pilih atau seret dokumen ke sini
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                PDF, Word, Excel, PPT, JPG, PNG &amp; WebP (maks. 50 MB)
+              </p>
+            </div>
+          ) : outputState === 'loading' ? (
+            <div
+              id="output-loading"
+              className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-8 text-center dark:border-slate-800 dark:bg-canvas-dark/40 sm:p-10"
+            >
+              <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-[3px] border-mirai-100 border-t-mirai-500 dark:border-mirai-500/20 dark:border-t-mirai-500" />
+              <p className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                {progress}%
+              </p>
+              <p id="loading-sub" className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {loadingMessage || 'Memproses dokumen...'}
+              </p>
+              <div className="mx-auto mt-4 h-2 w-full max-w-xs overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                <div
+                  id="progress-bar"
+                  className="h-full rounded-full bg-mirai-500 transition-all duration-200"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+              {queueNote ? (
+                <p className="mx-auto mt-3 max-w-xs text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                  {queueNote}
+                </p>
+              ) : null}
+            </div>
+          ) : outputState === 'done' && output ? (
+            <div id="output-done" className="space-y-4">
+              <div className="space-y-4 rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-4 dark:border-emerald-500/30 dark:bg-emerald-500/10 sm:p-5">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-white">
+                    <Check className="h-5 w-5" strokeWidth={2.5} aria-hidden="true" />
+                  </span>
                   <div className="min-w-0 flex-1">
                     <p
-                      title={file.name}
-                      className="text-sm font-bold text-slate-900 dark:text-white truncate"
+                      id="out-name"
+                      className="truncate text-sm font-bold text-slate-900 dark:text-white"
                     >
-                      {file.name}
+                      {`${outputName.trim() || baseNameOf(output.filename)}.${toFormat}`}
                     </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {formatSize(file.size)} • Siap dikonversi
+                    <p
+                      id="out-meta"
+                      className="mt-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+                    >
+                      {compressEnabled && compressibleOutput
+                        ? `~${formatSize(compressEstimate)} (Terkompresi) • Siap diunduh`
+                        : `${formatSize(output.blob.size)} • Siap diunduh`}
                     </p>
                   </div>
-                  <button
-                    id="btn-remove-file"
-                    type="button"
-                    title="Hapus file"
-                    aria-label="Hapus file"
-                    onClick={() => applyFile(null)}
-                    className="w-9 h-9 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 flex items-center justify-center transition-colors shrink-0"
+                </div>
+
+                {pdfOfficeNote ? (
+                  <p
+                    id="pdf-office-result-reminder"
+                    className="flex items-start gap-1.5 px-0.5 text-[11px] font-medium leading-snug text-amber-700 dark:text-amber-300"
                   >
-                    <Trash2 className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                </div>
-                <div className="flex items-center justify-between text-xs px-1">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-mirai-600 dark:text-mirai-200">
-                    <span className="w-1.5 h-1.5 rounded-full bg-mirai-500" />
-                    Format: {((detectedFormat ?? extensionOf(file.name)) || 'pdf').toUpperCase()}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="py-1.5 px-2.5 -mr-2 rounded-lg font-semibold text-slate-500 dark:text-slate-400 hover:text-mirai-600 dark:hover:text-mirai-200 hover:bg-mirai-50/70 dark:hover:bg-mirai-500/10 transition-colors"
-                  >
-                    Ganti file
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Convert action */}
-            <div className="pt-4 sm:pt-5 space-y-2.5">
-              {isSameFormat ? (
-                <div
-                  id="same-format-warning"
-                  role="alert"
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-200/90 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-medium"
-                >
-                  <TriangleAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Format asal dan tujuan sama. Pilih format tujuan lain.</span>
-                </div>
-              ) : file && !targetSupported ? (
-                <div
-                  id="unsupported-warning"
-                  role="alert"
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-200/90 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-medium"
-                >
-                  <TriangleAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    Konversi {effectiveSource.toUpperCase()} → {toFormat.toUpperCase()} belum
-                    didukung.
-                  </span>
-                </div>
-              ) : null}
-              <Button
-                id="btn-convert"
-                variant="primary"
-                size="lg"
-                className="w-full h-11"
-                disabled={!canConvert}
-                onClick={() => {
-                  void handleConvert();
-                }}
-              >
-                {outputState === 'loading' ? (
-                  <LoaderCircle className="w-4 h-4 animate-spin" aria-hidden="true" />
-                ) : null}
-                <span>Konversi Sekarang</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
-
-          {/* Right: output */}
-          <div className="p-4 sm:p-7 min-h-[240px] sm:min-h-[340px] flex flex-col justify-between bg-slate-50/40 dark:bg-canvas-dark/30">
-            {pdfOfficeNote ? (
-              <div
-                id="pdf-office-notice"
-                role="note"
-                aria-live="polite"
-                className="mb-4 flex items-start gap-2.5 px-3.5 py-3 rounded-xl border border-amber-200/80 bg-amber-50/70 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200 text-[11px] sm:text-xs leading-relaxed"
-              >
-                <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <p>{pdfOfficeNote}</p>
-              </div>
-            ) : null}
-            {outputState === 'idle' ? (
-              <div id="output-idle" className="flex-1 flex flex-col items-center justify-center text-center py-6">
-                <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 flex items-center justify-center mb-3.5">
-                  <FileText className="w-6 h-6" aria-hidden="true" />
-                </div>
-                <p className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-1">
-                  Hasil konversi akan muncul di sini
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Pilih format tujuan di atas lalu klik konversi
-                </p>
-              </div>
-            ) : null}
-
-            {outputState === 'loading' ? (
-              <div id="output-loading" className="flex-1 flex flex-col items-center justify-center text-center py-6">
-                <div className="w-10 h-10 rounded-full border-[3px] border-mirai-100 dark:border-mirai-500/20 border-t-mirai-500 animate-spin mb-4" />
-                <p className="text-sm font-bold text-slate-900 dark:text-white mb-1">
-                  Sedang mengonversi dokumen...
-                </p>
-                <p
-                  id="loading-sub"
-                  className="text-xs text-slate-500 dark:text-slate-400 mb-4"
-                >
-                  {loadingMessage || 'Memproses dokumen (0%)'}
-                </p>
-                <div className="w-full max-w-xs h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                  <div
-                    id="progress-bar"
-                    className="h-full bg-mirai-500 rounded-full transition-all duration-200"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-                {queueNote ? (
-                  <p className="mt-3 text-[11px] font-medium text-amber-600 dark:text-amber-400 max-w-xs">
-                    {queueNote}
+                    <Info className="mt-[1px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      Cek ulang tabel dan margin hasil sebelum dikirim karena tata letak bisa perlu
+                      dirapikan manual.
+                    </span>
                   </p>
                 ) : null}
-              </div>
-            ) : null}
 
-            {outputState === 'done' && output ? (
-              <div id="output-done" className="flex-1 flex flex-col justify-between gap-4">
-                <div className="space-y-3.5">
-                  <div className="p-3.5 sm:p-4 rounded-2xl border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-500/10 flex items-center gap-3">
-                    <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                      {toFormat.toUpperCase()}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p
-                        id="out-name"
-                        className="text-sm font-bold text-slate-900 dark:text-white truncate"
-                      >
-                        {`${outputName.trim() || baseNameOf(output.filename)}.${toFormat}`}
-                      </p>
-                      <p
-                        id="out-meta"
-                        className="text-xs font-medium text-emerald-700 dark:text-emerald-300 mt-0.5"
-                      >
-                        {compressEnabled && compressibleOutput
-                          ? `~${formatSize(compressEstimate)} (Terkompresi) • Siap diunduh`
-                          : `${formatSize(output.blob.size)} • Siap diunduh`}
-                      </p>
-                    </div>
-                    <span
-                      className="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0"
-                      aria-hidden="true"
-                    >
-                      <Check className="w-4 h-4" strokeWidth={2.4} />
-                    </span>
-                  </div>
-
-                  {pdfOfficeNote ? (
-                    <p
-                      id="pdf-office-result-reminder"
-                      className="flex items-start gap-1.5 px-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 leading-snug"
-                    >
-                      <Info className="w-3.5 h-3.5 shrink-0 mt-[1px]" aria-hidden="true" />
-                      <span>
-                        Cek ulang tabel dan margin hasil sebelum dikirim karena tata letak bisa
-                        perlu dirapikan manual.
-                      </span>
-                    </p>
-                  ) : null}
-
-                  {/* Rename result */}
-                  <div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className={cn(!compressibleOutput && 'sm:col-span-2')}>
                     <label
                       htmlFor="output-filename-input"
-                      className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5"
+                      className="mb-1.5 block text-xs font-medium text-slate-500 dark:text-slate-400"
                     >
                       Nama file hasil
                     </label>
@@ -820,9 +1018,8 @@ export function KonversiWorkspace() {
                     />
                   </div>
 
-                  {/* Compression toggle (PDF & Office outputs only; gambar/Markdown tidak dikompres) */}
                   {compressibleOutput ? (
-                    <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-canvas-dark space-y-2.5">
+                    <div className="space-y-2.5 rounded-xl border border-emerald-200/70 bg-white/80 p-3.5 dark:border-emerald-500/20 dark:bg-canvas-dark/60">
                       <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
@@ -830,7 +1027,7 @@ export function KonversiWorkspace() {
                           </p>
                           <p
                             id="compress-estimate"
-                            className="text-[11px] text-slate-400 dark:text-slate-500 leading-snug mt-0.5"
+                            className="mt-0.5 text-[11px] leading-snug text-slate-400 dark:text-slate-500"
                           >
                             {compressEnabled
                               ? `Estimasi ukuran: ~${formatSize(compressEstimate)} (hemat ${COMPRESS_SAVED_PCT[compressLevel]}%)`
@@ -846,10 +1043,7 @@ export function KonversiWorkspace() {
                       </div>
 
                       {compressEnabled ? (
-                        <div
-                          id="compress-options"
-                          className="grid grid-cols-3 gap-1.5 pt-1"
-                        >
+                        <div id="compress-options" className="grid grid-cols-3 gap-1.5 pt-1">
                           {(
                             [
                               ['ringan', 'Ringan'],
@@ -866,10 +1060,10 @@ export function KonversiWorkspace() {
                                 aria-pressed={active}
                                 onClick={() => setCompressLevel(level)}
                                 className={cn(
-                                  'h-9 sm:h-8 px-2 rounded-lg text-xs sm:text-[11px] font-semibold border transition-colors',
+                                  'h-9 rounded-lg border px-2 text-xs font-semibold transition-colors sm:h-8 sm:text-[11px]',
                                   active
-                                    ? 'border-mirai-500 bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200'
-                                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800',
+                                    ? 'border-mirai-500 bg-mirai-50 text-mirai-600 dark:bg-mirai-500/15 dark:text-mirai-200'
+                                    : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800',
                                 )}
                               >
                                 {label}
@@ -882,7 +1076,7 @@ export function KonversiWorkspace() {
                       {showOfficeNote ? (
                         <p
                           id="office-compress-note"
-                          className="text-[11px] text-slate-500 dark:text-slate-400 pt-0.5 leading-relaxed"
+                          className="pt-0.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400"
                         >
                           Hanya mengompres gambar, tata letak &amp; rumus tetap aman.
                         </p>
@@ -890,28 +1084,99 @@ export function KonversiWorkspace() {
                     </div>
                   ) : null}
                 </div>
+              </div>
 
-                {/* Download */}
+              <div className="flex flex-col gap-3 sm:flex-row">
                 <Button
                   id="btn-download"
                   variant="dark-contrast"
                   size="lg"
-                  className="w-full h-11"
+                  className="h-11 w-full sm:flex-1"
                   disabled={isDownloading}
                   onClick={() => {
                     void handleDownload();
                   }}
                 >
                   {isDownloading ? (
-                    <LoaderCircle className="w-4 h-4 animate-spin" aria-hidden="true" />
+                    <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
                   ) : (
-                    <Download className="w-4 h-4" aria-hidden="true" />
+                    <Download className="h-4 w-4" aria-hidden="true" />
                   )}
                   <span>{isDownloading ? 'Menyiapkan unduhan...' : 'Unduh Hasil Konversi'}</span>
                 </Button>
+                <Button
+                  id="btn-convert-another"
+                  variant="outline"
+                  size="lg"
+                  className="h-11 w-full sm:flex-1"
+                  onClick={() => applyFile(null)}
+                >
+                  Konversi File Lain
+                </Button>
               </div>
-            ) : null}
-          </div>
+            </div>
+          ) : (
+            <div id="selected-file" className="space-y-5">
+              <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-canvas-dark sm:p-4">
+                <span
+                  className={cn(
+                    'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[11px] font-extrabold sm:h-12 sm:w-12',
+                    fileVisual.badge,
+                  )}
+                >
+                  {((detectedFormat ?? extensionOf(file.name)) || fromFormat).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p
+                    title={file.name}
+                    className="truncate text-sm font-bold text-slate-900 dark:text-white"
+                  >
+                    {file.name}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    {formatSize(file.size)} • Siap dikonversi
+                  </p>
+                </div>
+                <button
+                  id="btn-remove-file"
+                  type="button"
+                  title="Hapus file"
+                  aria-label="Hapus file"
+                  onClick={() => applyFile(null)}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between px-1 text-xs">
+                <span className="font-medium text-slate-500 dark:text-slate-400">
+                  Format: {((detectedFormat ?? fromFormat) || 'pdf').toUpperCase()}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="-mr-2 rounded-lg px-2.5 py-1.5 font-semibold text-mirai-600 transition-colors hover:bg-mirai-50 dark:text-mirai-200 dark:hover:bg-mirai-500/10"
+                >
+                  Ganti file
+                </button>
+              </div>
+
+              <Button
+                id="btn-convert"
+                variant="primary"
+                size="lg"
+                className="h-11 w-full"
+                disabled={!canConvert}
+                onClick={() => {
+                  void handleConvert();
+                }}
+              >
+                <span>Konversi ke {toFormat.toUpperCase()} Sekarang</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </div>
+          )}
         </div>
       </section>
     </main>

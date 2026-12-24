@@ -117,3 +117,41 @@
     display: block;
   }
 }
+
+/* Conversion page visual stage */
+.stage-grid {
+  background-image:
+    linear-gradient(to right, rgba(91, 107, 240, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(91, 107, 240, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+.dark .stage-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+@keyframes pulseRing {
+  0% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.55; }
+  50% { transform: translate(-50%, -50%) scale(1.06); opacity: 0.25; }
+  100% { transform: translate(-50%, -50%) scale(0.92); opacity: 0.55; }
+}
+.orbit-ring {
+  animation: pulseRing 4s ease-in-out infinite;
+}
+
+.format-tile {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.format-tile:hover {
+  transform: translateY(-2px);
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.popover-open {
+  animation: popIn 0.14s ease-out forwards;
+}
