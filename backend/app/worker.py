@@ -12,7 +12,12 @@ from sqlmodel import Session
 from app.config import Settings, get_settings
 from app.db import Job, make_engine, utcnow
 from app.logging import configure_logging
-from app.processing import ProcessingError, process_compress, process_convert
+from app.processing import (
+    ProcessingError,
+    process_compress,
+    process_convert,
+    process_remove_bg,
+)
 from app.storage import (
     consume_job_password,
     input_path_with_ext,
@@ -117,6 +122,8 @@ async def run_job(_ctx, job_id: str) -> dict:
             result = process_compress(
                 source, paths.root, job.input_name, job.compression_level, settings
             )
+        elif job.type == "remove_bg":
+            result = process_remove_bg(source, paths.root, job.input_name, settings)
         elif job.type == "pdf_tool":
             from app.processing import process_pdf_tool
 

@@ -13,6 +13,7 @@ export type BackgroundOption =
   | '#db1514'
   | '#0054a6'
   | '#ffffff'
+  | 'transparent'
   | 'custom';
 
 export interface LayoutConfig {
@@ -82,6 +83,7 @@ export const BACKGROUND_OPTIONS: BackgroundOptionConfig[] = [
   { value: '#db1514', label: 'Merah', swatch: '#db1514' },
   { value: '#0054a6', label: 'Biru', swatch: '#0054a6' },
   { value: '#ffffff', label: 'Putih', swatch: '#ffffff' },
+  { value: 'transparent', label: 'Transparan' },
   { value: 'custom', label: 'Custom' },
 ];
 
@@ -89,7 +91,7 @@ export function getBackgroundColor(
   option: BackgroundOption,
   customColor: string,
 ): string | null {
-  if (option === 'original') return null;
+  if (option === 'original' || option === 'transparent') return null;
   if (option === 'custom') return customColor;
   return option;
 }
@@ -104,7 +106,28 @@ export function getBackgroundLabel(option: BackgroundOption): string {
       return 'Biru';
     case '#ffffff':
       return 'Putih';
+    case 'transparent':
+      return 'Transparan';
     case 'custom':
       return 'Custom';
   }
 }
+
+export interface SingleSizeSpec {
+  w: number;
+  h: number;
+  ratio: number;
+  label: string;
+}
+
+export const SINGLE_SIZE_CM: Record<PhotoSizeKey, SingleSizeSpec> = {
+  '2x3': { w: 2, h: 3, ratio: 2 / 3, label: '2 × 3 cm' },
+  '3x4': { w: 3, h: 4, ratio: 3 / 4, label: '3 × 4 cm' },
+  '4x6': { w: 4, h: 6, ratio: 4 / 6, label: '4 × 6 cm' },
+};
+
+export const DPI_OPTIONS: Array<{ value: number; label: string }> = [
+  { value: 300, label: '300 DPI — standar instansi' },
+  { value: 600, label: '600 DPI — cetak sangat tajam' },
+  { value: 200, label: '200 DPI' },
+];

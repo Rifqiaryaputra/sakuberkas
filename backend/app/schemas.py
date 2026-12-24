@@ -51,6 +51,27 @@ class ErrorResponse(BaseModel):
     detail: str
 
 
+class AiSummarizeRequest(BaseModel):
+    text: str
+    language: str = "Bahasa Indonesia"
+
+
+class AiTranslateRequest(BaseModel):
+    text: str
+    target_lang: str = "English"
+
+
+class PdfAiRequest(BaseModel):
+    action: Literal["summarize", "translate"]
+    text: str
+    target_lang: str = "English"
+
+
+class AiResponse(BaseModel):
+    result: str
+    model: str
+
+
 class HealthResponse(BaseModel):
     status: str
     version: str

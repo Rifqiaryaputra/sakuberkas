@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Konversi Dokumen — Cepat &amp; Gratis</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            mirai: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              500: '#5b6bf0',
+              600: '#4a5ae0',
+              700: '#3f4cc8',
+            },
+            canvas: {
+              light: '#f7f8fc',
+              dark: '#0e1117',
+            },
+            surface: {
+              dark: '#161a23',
+            },
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="font-sans bg-canvas-light text-slate-800 dark:bg-canvas-dark dark:text-slate-100 transition-colors duration-200 antialiased min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- =========================================================
+       TOP HEADER
+       ========================================================= -->
+  <header class="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-1 sm:pb-2 flex items-center justify-end gap-2.5">
+    <button
+      id="themeToggle"
+      type="button"
+      title="Ganti Tema"
+      class="w-10 h-10 sm:w-9 sm:h-9 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-surface-dark text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center transition-colors shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+    >
+      <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+      </svg>
+      <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+      </svg>
+    </button>
+  </header>
+
+  <!-- =========================================================
+       MAIN WORKSPACE
+       ========================================================= -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-3.5 sm:px-6 py-5 sm:py-10">
+
+    <!-- Hero Title -->
+    <div class="text-center max-w-xl mx-auto mb-6 sm:mb-9 px-1">
+      <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-2.5">
+        Konversi <span class="bg-gradient-to-r from-mirai-600 to-mirai-500 bg-clip-text text-transparent">Dokumen</span>
+      </h1>
+      <p class="text-xs sm:text-[15px] text-slate-500 dark:text-slate-400 leading-relaxed">
+        Ubah format file PDF, Word, Excel, PowerPoint, hingga Gambar secara bebas. Cepat, rapi, dan langsung siap unduh.
+      </p>
+    </div>
+
+    <!-- =========================================================
+         DUAL-PANE CONVERTER CARD
+         ========================================================= -->
+    <section class="bg-white dark:bg-surface-dark border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
+
+      <!-- Top Format Selector Bar (1 baris simetris di Mobile & Desktop) -->
+      <div class="px-3.5 sm:px-6 py-3.5 border-b border-slate-100 dark:border-slate-800/80 grid grid-cols-[1fr_auto_1fr] items-end sm:items-center gap-2 sm:gap-4">
+        <!-- Source Format -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2.5 min-w-0">
+          <label for="select-from" class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 shrink-0 pl-0.5 sm:pl-0">Dari</label>
+          <div class="relative w-full sm:w-52">
+            <select
+              id="select-from"
+              class="appearance-none w-full h-10 sm:h-9 pl-3 pr-9 text-xs sm:text-sm font-medium rounded-xl bg-slate-50 dark:bg-canvas-dark border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-mirai-500/30 focus:border-mirai-500 cursor-pointer truncate"
+            >
+              <option value="auto">Otomatis</option>
+              <option value="pdf" selected>PDF (.pdf)</option>
+              <option value="docx">Word (.docx)</option>
+              <option value="xlsx">Excel (.xlsx)</option>
+              <option value="pptx">PowerPoint (.pptx)</option>
+              <option value="jpg">JPG (.jpg)</option>
+              <option value="png">PNG (.png)</option>
+              <option value="txt">Text (.txt)</option>
+            </select>
+            <svg class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Swap Button -->
+        <button
+          id="btn-swap"
+          type="button"
+          title="Tukar format"
+          aria-label="Tukar format"
+          class="w-10 h-10 sm:w-9 sm:h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-canvas-dark hover:bg-mirai-50 dark:hover:bg-mirai-500/15 hover:border-mirai-200 hover:text-mirai-600 dark:hover:text-mirai-200 text-slate-500 dark:text-slate-400 flex items-center justify-center transition-all active:scale-95 shrink-0"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+          </svg>
+        </button>
+
+        <!-- Target Format -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-1 sm:gap-2.5 min-w-0">
+          <label for="select-to" class="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 shrink-0 pl-0.5 sm:pl-0">Ke</label>
+          <div class="relative w-full sm:w-52">
+            <select
+              id="select-to"
+              class="appearance-none w-full h-10 sm:h-9 pl-3 pr-9 text-xs sm:text-sm font-semibold rounded-xl bg-mirai-50 dark:bg-mirai-500/15 border border-mirai-200 dark:border-mirai-500/30 text-mirai-700 dark:text-mirai-200 focus:outline-none focus:ring-2 focus:ring-mirai-500/30 focus:border-mirai-500 cursor-pointer truncate"
+            >
+              <option value="docx" selected>Word (.docx)</option>
+              <option value="pdf">PDF (.pdf)</option>
+              <option value="xlsx">Excel (.xlsx)</option>
+              <option value="pptx">PowerPoint (.pptx)</option>
+              <option value="jpg">JPG (.jpg)</option>
+              <option value="png">PNG (.png)</option>
+              <option value="txt">Text (.txt)</option>
+            </select>
+            <svg class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-mirai-500 dark:text-mirai-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dual Pane Body -->
+      <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800/80">
+
+        <!-- PANEL KIRI: INPUT / UPLOAD -->
+        <div
+          id="dropzone"
+          class="p-4 sm:p-7 min-h-[260px] sm:min-h-[340px] flex flex-col justify-between cursor-pointer hover:bg-slate-50/50 dark:hover:bg-slate-800/15 transition-colors"
+        >
+          <input id="file-input" type="file" class="hidden" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.txt" />
+
+          <!-- Empty State (Bersih tanpa tombol file sampel) -->
+          <div id="input-empty" class="flex-1 flex flex-col items-center justify-center text-center py-8 px-4 rounded-2xl border-2 border-dashed border-slate-200/90 dark:border-slate-700/80 hover:border-mirai-400 dark:hover:border-mirai-500/70 transition-colors">
+            <div class="w-12 h-12 rounded-2xl bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200 flex items-center justify-center mb-3.5">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+              </svg>
+            </div>
+            <p class="text-sm font-bold text-slate-900 dark:text-white mb-1">Pilih atau seret dokumen ke sini</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">PDF, Word, Excel, PPT, JPG, PNG, &amp; TXT (maks. 50 MB)</p>
+          </div>
+
+          <!-- Filled State (Ringkas tanpa teks instruksi ganda) -->
+          <div id="input-filled" class="hidden flex-1 flex-col justify-center gap-3 py-2">
+            <div class="p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 dark:bg-canvas-dark flex items-center gap-3">
+              <div id="file-badge" class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-mirai-500 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                PDF
+              </div>
+              <div class="min-w-0 flex-1">
+                <p id="file-name" class="text-sm font-bold text-slate-900 dark:text-white truncate">dokumen.pdf</p>
+                <p id="file-meta" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Siap dikonversi</p>
+              </div>
+              <button
+                id="btn-remove-file"
+                type="button"
+                title="Hapus file"
+                aria-label="Hapus file"
+                class="w-9 h-9 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 flex items-center justify-center transition-colors shrink-0"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+              </button>
+            </div>
+            <div class="flex items-center justify-between text-xs px-1">
+              <span id="detected-label" class="inline-flex items-center gap-1.5 font-semibold text-mirai-600 dark:text-mirai-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-mirai-500"></span>Format: PDF
+              </span>
+              <button
+                id="btn-replace-file"
+                type="button"
+                class="py-1.5 px-2.5 -mr-2 rounded-lg font-semibold text-slate-500 dark:text-slate-400 hover:text-mirai-600 dark:hover:text-mirai-200 hover:bg-mirai-50/70 dark:hover:bg-mirai-500/10 transition-colors"
+              >
+                Ganti file
+              </button>
+            </div>
+          </div>
+
+          <!-- Convert Action Button & Inline Validation Alert -->
+          <div class="pt-4 sm:pt-5 space-y-2.5">
+            <div
+              id="same-format-warning"
+              role="alert"
+              class="hidden items-center gap-2 px-3 py-2 rounded-xl border border-amber-200/90 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-medium"
+            >
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+              </svg>
+              <span>Format asal dan tujuan sama. Pilih format tujuan lain.</span>
+            </div>
+
+            <button
+              id="btn-convert"
+              type="button"
+              disabled
+              class="w-full h-11 px-4 rounded-xl bg-mirai-500 hover:bg-mirai-600 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm shadow-mirai-500/20 flex items-center justify-center gap-2 transition-colors"
+            >
+              <span>Konversi Sekarang</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- PANEL KANAN: OUTPUT / HASIL -->
+        <div class="p-4 sm:p-7 min-h-[240px] sm:min-h-[340px] flex flex-col justify-between bg-slate-50/40 dark:bg-canvas-dark/30">
+
+          <!-- State 1: Idle -->
+          <div id="output-idle" class="flex-1 flex flex-col items-center justify-center text-center py-6">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 flex items-center justify-center mb-3.5">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+              </svg>
+            </div>
+            <p class="text-sm font-bold text-slate-800 dark:text-slate-200 mb-1">Hasil konversi akan muncul di sini</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Pilih format tujuan di atas lalu klik konversi</p>
+          </div>
+
+          <!-- State 2: Loading -->
+          <div id="output-loading" class="hidden flex-1 flex-col items-center justify-center text-center py-6">
+            <div class="w-10 h-10 rounded-full border-[3px] border-mirai-100 dark:border-mirai-500/20 border-t-mirai-500 animate-spin mb-4"></div>
+            <p class="text-sm font-bold text-slate-900 dark:text-white mb-1">Sedang mengonversi dokumen...</p>
+            <p id="loading-sub" class="text-xs text-slate-500 dark:text-slate-400 mb-4">Memproses dokumen (0%)</p>
+            <div class="w-full max-w-xs h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div id="progress-bar" class="h-full bg-mirai-500 rounded-full transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- State 3: Done -->
+          <div id="output-done" class="hidden flex-1 flex-col justify-between gap-4">
+            <div class="space-y-3.5">
+              <!-- Result Summary Card (Bersih tanpa badge Selesai & VPS API) -->
+              <div class="p-3.5 sm:p-4 rounded-2xl border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-500/10 flex items-center gap-3">
+                <div id="out-badge" class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  DOCX
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p id="out-name" class="text-sm font-bold text-slate-900 dark:text-white truncate">dokumen.docx</p>
+                  <p id="out-meta" class="text-xs font-medium text-emerald-700 dark:text-emerald-300 mt-0.5">Siap diunduh</p>
+                </div>
+                <span class="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0" aria-hidden="true">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                  </svg>
+                </span>
+              </div>
+
+              <!-- Rename Output File -->
+              <div>
+                <label for="output-filename-input" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Nama file hasil</label>
+                <div class="flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-canvas-dark overflow-hidden focus-within:ring-2 focus-within:ring-mirai-500/30 focus-within:border-mirai-500">
+                  <input
+                    id="output-filename-input"
+                    type="text"
+                    class="flex-1 h-10 sm:h-9 px-3 text-sm bg-transparent text-slate-800 dark:text-slate-100 focus:outline-none min-w-0"
+                    placeholder="nama_file_hasil"
+                  />
+                  <span id="output-ext-suffix" class="h-10 sm:h-9 px-3 bg-slate-50 dark:bg-slate-800/80 border-l border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center shrink-0">.docx</span>
+                </div>
+              </div>
+
+              <!-- Compression Toggle & Options -->
+              <div class="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-canvas-dark space-y-2.5">
+                <div class="flex items-center justify-between gap-3">
+                  <div class="min-w-0 flex-1">
+                    <p class="text-xs font-semibold text-slate-800 dark:text-slate-100">Kompres ukuran file</p>
+                    <p id="compress-estimate" class="text-[11px] text-slate-400 dark:text-slate-500 leading-snug mt-0.5">Aktifkan untuk memperkecil ukuran hasil</p>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input id="toggle-compress" type="checkbox" class="sr-only peer" />
+                    <div class="w-9 h-5 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-mirai-500"></div>
+                  </label>
+                </div>
+
+                <div id="compress-options" class="hidden grid grid-cols-3 gap-1.5 pt-1">
+                  <button type="button" data-level="low" class="compress-level-btn h-9 sm:h-8 px-2 rounded-lg text-xs sm:text-[11px] font-semibold border transition-colors border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">Ringan</button>
+                  <button type="button" data-level="medium" class="compress-level-btn h-9 sm:h-8 px-2 rounded-lg text-xs sm:text-[11px] font-semibold border transition-colors border-mirai-500 bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200">Sedang</button>
+                  <button type="button" data-level="high" class="compress-level-btn h-9 sm:h-8 px-2 rounded-lg text-xs sm:text-[11px] font-semibold border transition-colors border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">Maksimal</button>
+                </div>
+                <p id="office-compress-note" class="hidden text-[11px] text-slate-500 dark:text-slate-400 pt-0.5 leading-relaxed">
+                  Hanya mengompres gambar, tata letak &amp; rumus tetap aman.
+                </p>
+              </div>
+            </div>
+
+            <!-- Download Button -->
+            <button
+              id="btn-download"
+              type="button"
+              class="w-full h-11 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+            >
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+              </svg>
+              <span>Unduh Hasil Konversi</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Container (Tengah-atas agar selalu terlihat jelas & konsisten dengan PDF Studio) -->
+  <div id="toast-container" class="fixed top-5 left-1/2 -translate-x-1/2 z-[100] w-[calc(100%-2rem)] max-w-md flex flex-col items-center gap-2.5 pointer-events-none"></div>
+
+  <script>
+    const ALLOWED_EXTS = new Set(['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'jpg', 'jpeg', 'png', 'txt']);
+    const MAX_FILE_BYTES = 50 * 1024 * 1024; // 50 MB
+
+    /**
+     * Menampilkan notifikasi toast bergaya modern di tengah-atas layar.
+     * Hanya dipanggil untuk momen penting (error, peringatan batas, atau konfirmasi unduhan).
+     * @param {string} message - Pesan yang ditampilkan
+     * @param {'info'|'success'|'warning'|'error'} type - Jenis notifikasi
+     */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const styles = {
+        success: {
+          wrap: 'bg-white dark:bg-surface-dark border-emerald-200 dark:border-emerald-500/40 text-slate-800 dark:text-slate-100',
+          iconWrap: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+          svg: '<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>',
+        },
+        warning: {
+          wrap: 'bg-white dark:bg-surface-dark border-amber-300 dark:border-amber-500/50 text-slate-800 dark:text-slate-100',
+          iconWrap: 'bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400',
+          svg: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>',
+        },
+        error: {
+          wrap: 'bg-white dark:bg-surface-dark border-rose-200 dark:border-rose-500/40 text-slate-800 dark:text-slate-100',
+          iconWrap: 'bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400',
+          svg: '<path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>',
+        },
+        info: {
+          wrap: 'bg-white dark:bg-surface-dark border-mirai-200 dark:border-mirai-500/40 text-slate-800 dark:text-slate-100',
+          iconWrap: 'bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200',
+          svg: '<path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+        },
+      };
+
+      const cfg = styles[type] || styles.info;
+      const toast = document.createElement('div');
+      toast.setAttribute('role', 'alert');
+      toast.className = `pointer-events-auto w-full flex items-center gap-3 px-4 py-3 rounded-2xl border shadow-xl shadow-slate-900/10 dark:shadow-black/40 text-xs sm:text-sm font-medium transform -translate-y-3 opacity-0 transition-all duration-200 ${cfg.wrap}`;
+      toast.innerHTML = `
+        <span class="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${cfg.iconWrap}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">${cfg.svg}</svg>
+        </span>
+        <span class="flex-1 leading-snug">${message}</span>
+        <button type="button" aria-label="Tutup" class="w-6 h-6 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center shrink-0 transition-colors">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      `;
+
+      const dismiss = () => {
+        toast.classList.add('-translate-y-3', 'opacity-0');
+        setTimeout(() => toast.remove(), 220);
+      };
+      toast.querySelector('button').addEventListener('click', dismiss);
+
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.remove('-translate-y-3', 'opacity-0'));
+      setTimeout(dismiss, type === 'error' || type === 'warning' ? 4200 : 2800);
+    }
+
+    const state = {
+      file: null, // { name, ext, sizeBytes, sizeText }
+      targetExt: 'docx',
+      compressEnabled: false,
+      compressLevel: 'medium', // 'low' | 'medium' | 'high'
+    };
+
+    const selectFrom = document.getElementById('select-from');
+    const selectTo = document.getElementById('select-to');
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('file-input');
+    const inputEmpty = document.getElementById('input-empty');
+    const inputFilled = document.getElementById('input-filled');
+    const btnConvert = document.getElementById('btn-convert');
+    const outputIdle = document.getElementById('output-idle');
+    const outputLoading = document.getElementById('output-loading');
+    const outputDone = document.getElementById('output-done');
+    const outputFilenameInput = document.getElementById('output-filename-input');
+    const outputExtSuffix = document.getElementById('output-ext-suffix');
+    const toggleCompress = document.getElementById('toggle-compress');
+    const compressOptions = document.getElementById('compress-options');
+    const compressEstimate = document.getElementById('compress-estimate');
+    const sameFormatWarning = document.getElementById('same-format-warning');
+    const officeCompressNote = document.getElementById('office-compress-note');
+
+    function validateFormats() {
+      const fromVal = selectFrom.value === 'auto' && state.file ? state.file.ext : selectFrom.value;
+      const isSame = fromVal !== 'auto' && fromVal === selectTo.value;
+
+      sameFormatWarning.classList.toggle('hidden', !isSame);
+      sameFormatWarning.classList.toggle('flex', isSame);
+      btnConvert.disabled = !state.file || isSame;
+    }
+
+    function updateOfficeNote() {
+      const isOfficeTarget = ['docx', 'xlsx', 'pptx'].includes(state.targetExt);
+      officeCompressNote.classList.toggle('hidden', !(state.compressEnabled && isOfficeTarget));
+    }
+
+    function formatSize(bytes) {
+      return bytes >= 1024 * 1024
+        ? `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+        : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    }
+
+    function updateCompressEstimate() {
+      if (!state.file) return;
+      const ratioMap = { low: 0.8, medium: 0.6, high: 0.35 };
+      const pctSavedMap = { low: 20, medium: 40, high: 65 };
+      const estBytes = state.file.sizeBytes * ratioMap[state.compressLevel];
+      compressEstimate.textContent = state.compressEnabled
+        ? `Estimasi ukuran: ~${formatSize(estBytes)} (hemat ${pctSavedMap[state.compressLevel]}%)`
+        : 'Aktifkan untuk memperkecil ukuran hasil';
+      document.getElementById('out-meta').textContent = state.compressEnabled
+        ? `~${formatSize(estBytes)} (Terkompresi) • Siap diunduh`
+        : `${state.file.sizeText} • Siap diunduh`;
+    }
+
+    function setOutputState(mode) {
+      outputIdle.classList.toggle('hidden', mode !== 'idle');
+      outputLoading.classList.toggle('hidden', mode !== 'loading');
+      outputDone.classList.toggle('hidden', mode !== 'done');
+      if (mode === 'loading') outputLoading.classList.add('flex');
+      if (mode === 'done') outputDone.classList.add('flex');
+    }
+
+    function handleIncomingFile(file) {
+      if (!file) return;
+      const rawExt = (file.name.split('.').pop() || '').toLowerCase();
+      if (!ALLOWED_EXTS.has(rawExt)) {
+        showToast(`Format .${rawExt || '?'} belum didukung. Gunakan PDF, Office, JPG, PNG, atau TXT.`, 'error');
+        return;
+      }
+      if (file.size > MAX_FILE_BYTES) {
+        showToast('Ukuran file melebihi batas maksimal 50 MB.', 'warning');
+        return;
+      }
+
+      const ext = rawExt === 'jpeg' ? 'jpg' : rawExt;
+      const sizeText = formatSize(file.size);
+
+      state.file = { name: file.name, ext, sizeBytes: file.size, sizeText };
+      document.getElementById('file-name').textContent = file.name;
+      document.getElementById('file-badge').textContent = ext.toUpperCase();
+      document.getElementById('file-meta').textContent = `${sizeText} • Siap dikonversi`;
+      document.getElementById('detected-label').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-mirai-500"></span>Format: ${ext.toUpperCase()}`;
+
+      if ([...selectFrom.options].some((o) => o.value === ext)) {
+        selectFrom.value = ext;
+      }
+
+      inputEmpty.classList.add('hidden');
+      inputFilled.classList.remove('hidden');
+      inputFilled.classList.add('flex');
+      validateFormats();
+      setOutputState('idle');
+    }
+
+    function clearFile() {
+      state.file = null;
+      fileInput.value = '';
+      inputFilled.classList.add('hidden');
+      inputFilled.classList.remove('flex');
+      inputEmpty.classList.remove('hidden');
+      validateFormats();
+      setOutputState('idle');
+    }
+
+    // Validasi saat dropdown format berubah (tanpa toast karena perubahan langsung terlihat)
+    selectFrom.addEventListener('change', () => {
+      validateFormats();
+      setOutputState('idle');
+    });
+    selectTo.addEventListener('change', () => {
+      validateFormats();
+      setOutputState('idle');
+    });
+
+    // Click & Drag-and-Drop Upload
+    dropzone.addEventListener('click', (e) => {
+      if (e.target.closest('#btn-remove-file') || e.target.closest('#btn-convert')) return;
+      fileInput.click();
+    });
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      inputEmpty.classList.add('border-mirai-500', 'bg-mirai-50/40', 'dark:bg-mirai-500/10');
+    });
+    dropzone.addEventListener('dragleave', () => {
+      inputEmpty.classList.remove('border-mirai-500', 'bg-mirai-50/40', 'dark:bg-mirai-500/10');
+    });
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      inputEmpty.classList.remove('border-mirai-500', 'bg-mirai-50/40', 'dark:bg-mirai-500/10');
+      const droppedFile = e.dataTransfer?.files?.[0];
+      if (droppedFile) handleIncomingFile(droppedFile);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (f) handleIncomingFile(f);
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-remove-file').addEventListener('click', (e) => {
+      e.stopPropagation();
+      clearFile();
+    });
+
+    document.getElementById('btn-replace-file').addEventListener('click', (e) => {
+      e.stopPropagation();
+      fileInput.click();
+    });
+
+    // Tombol Tukar Format (Swap) — tanpa toast karena perubahan langsung terlihat pada dropdown
+    document.getElementById('btn-swap').addEventListener('click', () => {
+      const fromVal = selectFrom.value === 'auto' ? 'pdf' : selectFrom.value;
+      const toVal = selectTo.value;
+      selectFrom.value = toVal;
+      selectTo.value = fromVal;
+      validateFormats();
+      setOutputState('idle');
+    });
+
+    // Proses Konversi (Simulasi) — hasil langsung tampil pada kartu hijau di panel kanan
+    btnConvert.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!state.file) return;
+      const targetExt = selectTo.value;
+      state.targetExt = targetExt;
+
+      const bar = document.getElementById('progress-bar');
+      const sub = document.getElementById('loading-sub');
+      setOutputState('loading');
+      bar.style.width = '0%';
+
+      let pct = 0;
+      const timer = setInterval(() => {
+        pct += 25;
+        bar.style.width = `${Math.min(pct, 100)}%`;
+        sub.textContent = `Memproses dokumen (${Math.min(pct, 100)}%)`;
+        if (pct >= 100) {
+          clearInterval(timer);
+          const baseName = state.file.name.replace(/\.[^/.]+$/, '');
+          document.getElementById('out-badge').textContent = targetExt.toUpperCase();
+          document.getElementById('out-name').textContent = `${baseName}.${targetExt}`;
+          outputFilenameInput.value = baseName;
+          outputExtSuffix.textContent = `.${targetExt}`;
+          updateCompressEstimate();
+          updateOfficeNote();
+          setOutputState('done');
+        }
+      }, 220);
+    });
+
+    // Update preview nama file saat user mengedit input
+    outputFilenameInput.addEventListener('input', (e) => {
+      const cleanName = e.target.value.trim() || 'hasil_konversi';
+      document.getElementById('out-name').textContent = `${cleanName}.${state.targetExt}`;
+    });
+
+    // Toggle Kompresi
+    toggleCompress.addEventListener('change', (e) => {
+      state.compressEnabled = e.target.checked;
+      compressOptions.classList.toggle('hidden', !state.compressEnabled);
+      updateCompressEstimate();
+      updateOfficeNote();
+    });
+
+    // Pilih Tingkat Kompresi
+    document.querySelectorAll('.compress-level-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.compressLevel = btn.dataset.level;
+        document.querySelectorAll('.compress-level-btn').forEach((b) => {
+          const active = b.dataset.level === state.compressLevel;
+          b.className = active
+            ? 'compress-level-btn h-9 sm:h-8 px-2 rounded-lg text-xs sm:text-[11px] font-semibold border transition-colors border-mirai-500 bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200'
+            : 'compress-level-btn h-9 sm:h-8 px-2 rounded-lg text-xs sm:text-[11px] font-semibold border transition-colors border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800';
+        });
+        updateCompressEstimate();
+      });
+    });
+
+    // Konfirmasi unduhan tetap memakai toast karena proses unduh terjadi di luar area kartu
+    document.getElementById('btn-download').addEventListener('click', () => {
+      const customBase = outputFilenameInput.value.trim() || 'hasil_konversi';
+      const finalName = `${customBase}.${state.targetExt}`;
+      const extra = state.compressEnabled ? ` (kompresi ${state.compressLevel})` : '';
+      showToast(`Mengunduh ${finalName}${extra}...`, 'success');
+    });
+
+    // Toggle Dark / Light Mode
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('konversi_theme', isDark ? 'dark' : 'light');
+    });
+
+    if (localStorage.getItem('konversi_theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+</body>
+</html>

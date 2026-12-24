@@ -145,127 +145,98 @@ export function cleanForegroundFromMask(
 ): Uint8ClampedArray {
   const total = width * height;
   const output = new Uint8ClampedArray(total * 4);
-  const refinedAlpha = new Float32Array(alphaFloat);
 
+  // 1. Normalisasi alpha awal dari mask AI (kontras tepi lebih tegas).
+  const rawAlpha = new Float32Array(total);
   for (let i = 0; i < total; i++) {
-    if (refinedAlpha[i] > 0.72) {
-      refinedAlpha[i] = 1.0;
-    } else if (refinedAlpha[i] < 0.12) {
-      refinedAlpha[i] = 0.0;
+    const a = alphaFloat[i];
+    rawAlpha[i] = a > 0.78 ? 1.0 : a < 0.18 ? 0.0 : (a - 0.18) / 0.6;
+  }
+
+  // 2. Erode mask radius 2px (separable min filter) untuk mengikis halo
+  //    latar lama di tepi rambut & bahu.
+  const radius = 2;
+  const horizontal = new Float32Array(total);
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      let minA = rawAlpha[row + x];
+      for (let dx = -radius; dx <= radius; dx++) {
+        const nx = x + dx;
+        if (nx < 0 || nx >= width) continue;
+        const value = rawAlpha[row + nx];
+        if (value < minA) minA = value;
+      }
+      horizontal[row + x] = minA;
     }
   }
 
-  if (bgInfo.isUniformStudioBg) {
-    const visited = new Uint8Array(total);
-    const distFromOutside = new Uint8Array(total);
-    distFromOutside.fill(255);
-    const queue = new Int32Array(total);
-    let head = 0;
-    let tail = 0;
-
-    for (let i = 0; i < total; i++) {
-      if (refinedAlpha[i] === 0) {
-        visited[i] = 1;
-        distFromOutside[i] = 0;
-        queue[tail++] = i;
-      }
-    }
-
-    const maxEdgeTrimPx = 6;
-    const strictColorTol = 38;
-
-    while (head < tail) {
-      const current = queue[head++];
-      const distance = distFromOutside[current];
-      if (distance >= maxEdgeTrimPx) continue;
-
-      const cx = current % width;
-      const cy = (current - cx) / width;
-      const neighbors: number[] = [];
-      if (cx > 0) neighbors.push(current - 1);
-      if (cx < width - 1) neighbors.push(current + 1);
-      if (cy > 0) neighbors.push(current - width);
-      if (cy < height - 1) neighbors.push(current + width);
-
-      for (const neighbor of neighbors) {
-        if (visited[neighbor]) continue;
-        const pIdx = neighbor * 4;
-        const r = sourceRgba[pIdx];
-        const g = sourceRgba[pIdx + 1];
-        const b = sourceRgba[pIdx + 2];
-        const colorDist = Math.hypot(r - bgInfo.r, g - bgInfo.g, b - bgInfo.b);
-
-        if (colorDist <= strictColorTol) {
-          visited[neighbor] = 1;
-          distFromOutside[neighbor] = distance + 1;
-          refinedAlpha[neighbor] = 0.0;
-          queue[tail++] = neighbor;
-        } else if (colorDist <= strictColorTol * 1.45 && distance <= 2) {
-          const factor =
-            (colorDist - strictColorTol) / (strictColorTol * 0.45);
-          refinedAlpha[neighbor] = Math.min(
-            refinedAlpha[neighbor],
-            Math.max(0.15, factor),
-          );
+  const eroded = new Float32Array(total);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let minA = horizontal[y * width + x];
+      if (minA > 0) {
+        for (let dy = -radius; dy <= radius; dy++) {
+          const ny = y + dy;
+          if (ny < 0 || ny >= height) continue;
+          const value = horizontal[ny * width + x];
+          if (value < minA) minA = value;
         }
       }
+      eroded[y * width + x] = minA;
     }
   }
 
-  const smoothedAlpha = new Float32Array(total);
+  // 3. Soft feathering 3x3 agar tepi halus (tidak bergerigi).
+  const finalAlpha = new Float32Array(total);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const idx = y * width + x;
-      const c = refinedAlpha[idx];
-      if (
-        x === 0 ||
-        x === width - 1 ||
-        y === 0 ||
-        y === height - 1 ||
-        c === 0 ||
-        c === 1
-      ) {
-        smoothedAlpha[idx] = c;
+      if (x === 0 || x === width - 1 || y === 0 || y === height - 1) {
+        finalAlpha[idx] = eroded[idx];
       } else {
-        const sum =
-          refinedAlpha[idx - width - 1] +
-          refinedAlpha[idx - width] * 2 +
-          refinedAlpha[idx - width + 1] +
-          refinedAlpha[idx - 1] * 2 +
-          c * 4 +
-          refinedAlpha[idx + 1] * 2 +
-          refinedAlpha[idx + width - 1] +
-          refinedAlpha[idx + width] * 2 +
-          refinedAlpha[idx + width + 1];
-        smoothedAlpha[idx] = sum / 16.0;
+        finalAlpha[idx] =
+          (eroded[idx - width - 1] +
+            eroded[idx - width] * 2 +
+            eroded[idx - width + 1] +
+            eroded[idx - 1] * 2 +
+            eroded[idx] * 4 +
+            eroded[idx + 1] * 2 +
+            eroded[idx + width - 1] +
+            eroded[idx + width] * 2 +
+            eroded[idx + width + 1]) /
+          16;
       }
     }
   }
 
+  // 4. Terapkan alpha + color despill (hilangkan bocoran warna latar lama).
   for (let i = 0; i < total; i++) {
     const pIdx = i * 4;
-    let r = sourceRgba[pIdx];
-    let g = sourceRgba[pIdx + 1];
-    let b = sourceRgba[pIdx + 2];
-    const alpha = smoothedAlpha[i];
-
-    if (alpha <= 0.03) {
+    const a = finalAlpha[i];
+    if (a <= 0.04) {
       output[pIdx + 3] = 0;
       continue;
     }
 
-    if (alpha < 0.75 && bgInfo.isUniformStudioBg) {
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      const blend = (0.75 - alpha) * 0.65;
-      r = Math.round(r * (1 - blend) + lum * blend);
-      g = Math.round(g * (1 - blend) + lum * blend);
-      b = Math.round(b * (1 - blend) + lum * blend);
+    let r = sourceRgba[pIdx];
+    let g = sourceRgba[pIdx + 1];
+    let b = sourceRgba[pIdx + 2];
+    if (a < 0.92) {
+      const dist = Math.hypot(r - bgInfo.r, g - bgInfo.g, b - bgInfo.b);
+      if (dist < 110) {
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const despill = (1 - a) * (1 - dist / 110) * 0.85;
+        r = Math.round(r * (1 - despill) + lum * despill);
+        g = Math.round(g * (1 - despill) + lum * despill);
+        b = Math.round(b * (1 - despill) + lum * despill);
+      }
     }
 
     output[pIdx] = r;
     output[pIdx + 1] = g;
     output[pIdx + 2] = b;
-    output[pIdx + 3] = Math.round(Math.min(1, alpha) * 255);
+    output[pIdx + 3] = Math.round(Math.min(1, a) * 255);
   }
 
   return output;

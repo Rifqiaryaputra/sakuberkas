@@ -478,6 +478,81 @@ def process_compress(
     return ProcessingResult(output_path=output, output_name=output.name)
 
 
+
+_rembg_sessions: dict[str, object] = {}
+
+
+def _get_rembg_session(model: str):
+    from rembg import new_session
+
+    session = _rembg_sessions.get(model)
+    if session is None:
+        session = new_session(model)
+        _rembg_sessions[model] = session
+    return session
+
+
+def process_remove_bg(
+    source: Path,
+    job_output_dir: Path,
+    original_name: str,
+    settings: Settings,
+) -> ProcessingResult:
+    """Remove photo background with rembg (onnxruntime, CPU only).
+
+    Runs inside the ARQ worker so the API container stays lightweight. Large
+    photos are downscaled to ``settings.rembg_max_pixels`` before inference so
+    a 4 GB RAM device does not swap.
+    """
+
+    from PIL import Image
+    from rembg import remove
+
+    try:
+        with Image.open(source) as opened:
+            opened.load()
+            image = opened.convert("RGBA")
+    except Exception as exc:  # pragma: no cover - depends on Pillow plugins
+        raise ProcessingError("Gagal membaca file gambar untuk hapus latar.") from exc
+
+    width, height = image.size
+    if width <= 0 or height <= 0:
+        raise ProcessingError("Dimensi gambar tidak valid.")
+    pixels = width * height
+    if pixels > settings.rembg_max_pixels:
+        scale = (settings.rembg_max_pixels / pixels) ** 0.5
+        image = image.resize(
+            (max(1, int(width * scale)), max(1, int(height * scale))),
+            Image.Resampling.LANCZOS,
+        )
+
+    output_dir = job_output_dir / "output"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    stem = Path(original_name).stem or "foto"
+    destination = output_dir / f"{stem}_nobg.png"
+
+    try:
+        session = _get_rembg_session(settings.rembg_model)
+        cutout = remove(
+            image,
+            session=session,
+            alpha_matting=True,
+            alpha_matting_foreground_threshold=240,
+            alpha_matting_background_threshold=10,
+            alpha_matting_erode_size=5,
+            post_process_mask=True,
+        )
+    except ProcessingError:
+        raise
+    except Exception as exc:  # pragma: no cover - onnxruntime/model errors
+        logger.exception("rembg failed")
+        raise ProcessingError(
+            "Gagal menghapus latar foto di server. Coba lagi atau gunakan mode lokal."
+        ) from exc
+
+    cutout.save(destination, format="PNG")
+    return ProcessingResult(output_path=destination, output_name=destination.name)
+
 def process_pdf_tool(
     source: Path,
     job_output_dir: Path,

@@ -23,7 +23,7 @@ export async function loadPdfSource(
   const pdfjs = await loadPdfJs();
   const loadingTask = pdfjs.getDocument({
     // PDF.js may transfer the buffer to its worker, so pass a copy.
-    data: bytes.slice(),
+    data: bytes.slice(0),
     cMapUrl: PDFJS_CMAP_URL,
     cMapPacked: true,
     standardFontDataUrl: PDFJS_STANDARD_FONTS_URL,

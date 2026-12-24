@@ -2,6 +2,7 @@
 
 import {
   PointerEvent as ReactPointerEvent,
+  useEffect,
   useRef,
   useState,
 } from 'react';
@@ -12,6 +13,8 @@ import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
 import type {
+  PageItem,
+  PdfSource,
   SignatureKind,
   SignaturePlacement,
   SignatureScope,
@@ -20,6 +23,8 @@ import type {
 interface SignModalProps {
   open: boolean;
   pageTitle: string;
+  page?: PageItem | null;
+  source?: PdfSource;
   onClose: () => void;
   onApply: (signature: SignaturePlacement, scope: SignatureScope) => void;
   onRemove: () => void;
@@ -34,6 +39,8 @@ const INK_COLORS = [
 export function SignModal({
   open,
   pageTitle,
+  page,
+  source,
   onClose,
   onApply,
   onRemove,
@@ -50,7 +57,11 @@ export function SignModal({
   const [scope, setScope] = useState<SignatureScope>('selected');
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const previewCanvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
+  const [previewAspect, setPreviewAspect] = useState(3 / 4);
   const drawingRef = useRef(false);
   const dragRef = useRef<{
     pointerId: number;
@@ -198,6 +209,62 @@ export function SignModal({
     onApply({ kind: 'type', data: trimmed, x, y, w: size }, scope);
   }
 
+  useEffect(() => {
+    if (!open || !page || !source) return;
+    const canvas = previewCanvasRef.current;
+    if (!canvas) return;
+    let cancelled = false;
+    let renderTask: { cancel: () => void; promise: Promise<void> } | null = null;
+    setPreviewLoading(true);
+    setPreviewError(false);
+
+    async function renderBackgroundPage() {
+      try {
+        const pdfPage = await source?.pdfjsDoc.getPage((page?.sourceIndex ?? 0) + 1);
+        if (!pdfPage || cancelled || !canvas) return;
+        const baseRotation = pdfPage.rotate || 0;
+        const landscapeSwap = page?.landscape ? 90 : 0;
+        const totalRotation =
+          ((baseRotation + (page?.rotation ?? 0) + landscapeSwap) % 360 + 360) % 360;
+        const unit = pdfPage.getViewport({ scale: 1, rotation: totalRotation });
+        const scale = 760 / Math.max(1, unit.width, unit.height);
+        const viewport = pdfPage.getViewport({ scale, rotation: totalRotation });
+        canvas.width = Math.max(1, Math.floor(viewport.width));
+        canvas.height = Math.max(1, Math.floor(viewport.height));
+        if (!cancelled) {
+          setPreviewAspect(viewport.width / Math.max(1, viewport.height));
+        }
+        const task = pdfPage.render({
+          canvas,
+          viewport,
+          background: '#ffffff',
+        });
+        renderTask = task as unknown as {
+          cancel: () => void;
+          promise: Promise<void>;
+        };
+        await task.promise;
+        if (!cancelled) setPreviewLoading(false);
+      } catch (error) {
+        if (cancelled) return;
+        const name =
+          typeof error === 'object' && error !== null && 'name' in error
+            ? String((error as { name?: unknown }).name)
+            : '';
+        if (name === 'RenderingCancelledException') return;
+        console.error('Sign preview render error:', error);
+        setPreviewError(true);
+        setPreviewLoading(false);
+      }
+    }
+
+    void renderBackgroundPage();
+    return () => {
+      cancelled = true;
+      renderTask?.cancel();
+    };
+  }, [open, page, page?.sourceIndex, page?.rotation, page?.landscape, source]);
+
   const previewText = signText.trim() || 'Tanda Tangan';
 
   return (
@@ -222,23 +289,41 @@ export function SignModal({
           <div
             ref={stageRef}
             id="signStage"
-            className="relative w-full max-w-[300px] sm:max-w-[330px] aspect-[3/4] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark shadow-md overflow-hidden p-5 flex flex-col justify-between select-none touch-none"
+            style={{ aspectRatio: String(previewAspect) }}
+            className={cn(
+              'relative w-full max-w-[300px] sm:max-w-[330px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark shadow-md overflow-hidden select-none touch-none',
+              !page?.landscape && previewAspect < 1
+                ? 'max-h-[440px]'
+                : 'max-h-[360px]',
+            )}
           >
-            <div className="pointer-events-none space-y-2.5">
-              <div className="h-3 w-2/3 rounded bg-slate-200 dark:bg-slate-700" />
-              <div className="h-2 w-full rounded bg-slate-100 dark:bg-slate-800" />
-              <div className="h-2 w-11/12 rounded bg-slate-100 dark:bg-slate-800" />
-              <div className="h-2 w-4/5 rounded bg-slate-100 dark:bg-slate-800" />
-            </div>
-            <div className="pointer-events-none space-y-2">
-              <div className="h-2 w-full rounded bg-slate-100 dark:bg-slate-800" />
-              <div className="h-2 w-5/6 rounded bg-slate-100 dark:bg-slate-800" />
-              <div className="h-2 w-full rounded bg-slate-100 dark:bg-slate-800" />
-            </div>
-            <div className="pointer-events-none space-y-2">
-              <div className="h-2 w-3/4 rounded bg-slate-100 dark:bg-slate-800" />
-              <div className="h-2 w-1/2 rounded bg-slate-100 dark:bg-slate-800" />
-            </div>
+            {source && page ? (
+              <canvas
+                ref={previewCanvasRef}
+                aria-label={`Pratinjau halaman ${pageTitle}`}
+                className={cn(
+                  'block w-full h-full object-contain pointer-events-none select-none',
+                  previewLoading ? 'opacity-0' : 'opacity-100',
+                )}
+              />
+            ) : (
+              <div className="pointer-events-none absolute inset-0 p-5 space-y-2.5">
+                <div className="h-3 w-2/3 rounded bg-slate-200 dark:bg-slate-700" />
+                <div className="h-2 w-full rounded bg-slate-100 dark:bg-slate-800" />
+                <div className="h-2 w-11/12 rounded bg-slate-100 dark:bg-slate-800" />
+              </div>
+            )}
+
+            {previewLoading ? (
+              <span className="absolute inset-0 flex items-center justify-center text-[11px] font-medium text-slate-400">
+                Memuat halaman...
+              </span>
+            ) : null}
+            {previewError ? (
+              <span className="absolute inset-0 flex items-center justify-center px-4 text-center text-[11px] font-medium text-rose-500">
+                Gagal memuat pratinjau halaman
+              </span>
+            ) : null}
 
             <div
               id="draggableSignature"

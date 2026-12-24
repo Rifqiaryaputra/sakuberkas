@@ -6,10 +6,15 @@
   <title>PDF Studio — All-in-One PDF Workspace</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PDF.js CDN untuk merender isi asli halaman PDF di pratinjau -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- pdf-lib CDN untuk proses & unduh PDF asli di browser -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -116,27 +121,17 @@
           </div>
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2">
-              <p id="activeFileName" class="text-sm font-bold text-slate-900 dark:text-white truncate">Laporan_Tahunan_2026.pdf</p>
+              <p id="activeFileName" class="text-sm font-bold text-slate-900 dark:text-white truncate">Belum ada file PDF</p>
               <span id="docLockBadge" class="hidden shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300">
                 🔒 Terkunci
               </span>
             </div>
-            <p id="activeFileMeta" class="text-[11px] text-slate-500 dark:text-slate-400">6 halaman • 2.40 MB</p>
+            <p id="activeFileMeta" class="text-[11px] text-slate-500 dark:text-slate-400">Belum ada PDF aktif</p>
           </div>
         </div>
 
         <div class="flex items-center gap-2 w-full sm:w-auto">
           <input id="mergeFileInput" type="file" accept=".pdf,image/*" multiple class="hidden" />
-          <button
-            type="button"
-            onclick="document.getElementById('mergeFileInput').click()"
-            class="w-full sm:w-auto h-10 sm:h-9 px-3.5 rounded-xl bg-mirai-50 dark:bg-mirai-500/15 hover:bg-mirai-100 dark:hover:bg-mirai-500/25 text-mirai-600 dark:text-mirai-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
-          >
-            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
-            </svg>
-            <span class="truncate">Upload / Ganti PDF</span>
-          </button>
         </div>
       </div>
 
@@ -175,9 +170,9 @@
       <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 dark:divide-slate-800/80">
 
         <!-- LEFT: INTERACTIVE PAGE PREVIEW GRID (8 cols) -->
-        <div class="lg:col-span-8 p-4 sm:p-6 bg-slate-50/50 dark:bg-canvas-dark/30 min-h-[360px] sm:min-h-[440px]">
+        <div class="lg:col-span-8 p-4 sm:p-6 bg-slate-50/50 dark:bg-canvas-dark/30 min-h-[360px] sm:min-h-[440px] flex flex-col">
           <!-- Header Pratinjau & Aksi Cepat Ramah Sentuh -->
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4">
+          <div id="previewToolbar" class="hidden flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4">
             <div class="flex items-center gap-2">
               <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Pratinjau Halaman</span>
               <span class="text-[11px] text-slate-400 dark:text-slate-500 hidden md:inline">• Seret atau klik ←/→ untuk urutkan</span>
@@ -200,8 +195,23 @@
             </div>
           </div>
 
+          <!-- Empty Dropzone (Tanpa tombol PDF sampel) -->
+          <div
+            id="emptyDropzone"
+            onclick="document.getElementById('mergeFileInput').click()"
+            class="flex-1 border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-mirai-500 rounded-2xl bg-white/70 dark:bg-surface-dark/50 hover:bg-mirai-50/30 dark:hover:bg-mirai-500/5 transition-all flex flex-col items-center justify-center text-center p-8 cursor-pointer min-h-[280px]"
+          >
+            <div class="w-12 h-12 rounded-2xl bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200 flex items-center justify-center mb-3.5">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+              </svg>
+            </div>
+            <p class="text-sm font-bold text-slate-900 dark:text-white mb-1">Pilih File PDF</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Klik atau seret file PDF ke sini (maks. 50 MB)</p>
+          </div>
+
           <!-- Grid Thumbnail Halaman PDF -->
-          <div id="pagesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+          <div id="pagesGrid" class="hidden grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
             <!-- Di-render via JS -->
           </div>
         </div>
@@ -216,57 +226,56 @@
               <p class="text-xs text-slate-500 dark:text-slate-400">Gunakan tombol di atas pratinjau untuk putar/landscape/hapus halaman.</p>
             </div>
 
-            <!-- Gabung & Sisipkan File PDF (Terpadu, tidak dobel) -->
+            <!-- Gabung & Sisipkan File PDF (Langsung buka file picker, tanpa modal duplikat) -->
             <div class="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-canvas-dark space-y-2.5">
               <div class="flex items-center justify-between">
                 <label for="insertPositionSelect" class="block text-xs font-semibold text-slate-700 dark:text-slate-200">Gabung / Sisipkan PDF</label>
                 <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-mirai-50 dark:bg-mirai-500/20 text-mirai-600 dark:text-mirai-200">Merge</span>
               </div>
-              <select
-                id="insertPositionSelect"
-                class="w-full h-10 sm:h-9 px-3 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-mirai-500/30"
-              >
-                <option value="end">Di akhir dokumen</option>
-                <option value="start">Di awal dokumen</option>
-                <option value="after-selected">Setelah halaman yang dipilih</option>
-              </select>
+              <div id="insertPositionWrapper" class="hidden">
+                <select
+                  id="insertPositionSelect"
+                  class="w-full h-10 sm:h-9 px-3 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-mirai-500/30"
+                >
+                  <option value="end">Di akhir dokumen</option>
+                  <option value="start">Di awal dokumen</option>
+                  <option id="optAfterSelected" value="after-selected" disabled>Setelah halaman yang dipilih (pilih halaman dulu)</option>
+                </select>
+              </div>
+              <input id="quickInsertFileInput" type="file" accept=".pdf" multiple class="hidden" onchange="handleQuickInsertFiles(event)" />
               <button
                 type="button"
-                onclick="openMergeModal(document.getElementById('insertPositionSelect').value)"
+                onclick="triggerQuickInsert()"
                 class="w-full h-10 sm:h-9 rounded-lg bg-mirai-50 dark:bg-mirai-500/15 hover:bg-mirai-100 dark:hover:bg-mirai-500/25 text-mirai-600 dark:text-mirai-200 text-xs font-semibold transition-colors"
               >
-                + Tambah / Sisipkan File PDF
+                <span id="btnQuickInsertLabel">+ Upload File PDF</span>
               </button>
             </div>
 
-            <!-- Ekstrak Halaman Terpilih -->
+            <!-- Split PDF (Terintegrasi langsung ke tombol Unduh utama di bawah) -->
             <div class="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-canvas-dark space-y-2">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Ekstrak Halaman</span>
-                <span class="text-[10px] text-slate-400">Simpan pilihan saja</span>
+                <label for="splitRangeInput" class="block text-xs font-semibold text-slate-700 dark:text-slate-200">Split PDF per rentang</label>
+                <button
+                  id="btnClearSplit"
+                  type="button"
+                  onclick="clearSplitRange()"
+                  class="hidden text-[11px] font-semibold text-rose-500 hover:text-rose-600 transition-colors"
+                >
+                  Reset
+                </button>
+                <span id="splitOptionalTag" class="text-[10px] text-slate-400">Opsional</span>
               </div>
-              <button
-                type="button"
-                onclick="extractSelectedPages()"
-                class="w-full h-10 sm:h-9 rounded-lg bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 hover:border-mirai-400 hover:text-mirai-600 dark:hover:text-mirai-200 text-xs font-semibold transition-colors"
-              >
-                Ekstrak Halaman Terpilih
-              </button>
-            </div>
-
-            <!-- Split PDF -->
-            <div class="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-canvas-dark space-y-2.5">
-              <label for="splitRangeInput" class="block text-xs font-semibold text-slate-700 dark:text-slate-200">Split PDF berdasarkan rentang</label>
               <input
                 id="splitRangeInput"
                 type="text"
-                placeholder="Contoh: 1-3, 5"
+                oninput="handleSplitInputChange()"
+                placeholder="Contoh: 1-2, 4-6 (kosongkan = 1 file utuh)"
                 class="w-full h-10 sm:h-9 px-3 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-mirai-500/30"
               />
-              <button type="button" onclick="applySplitRange()" class="w-full h-10 sm:h-9 rounded-lg bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 hover:bg-mirai-50 dark:hover:bg-mirai-500/15 hover:text-mirai-600 text-xs font-semibold transition-colors">
-                Terapkan Split
-              </button>
-              <p id="splitStatusText" class="hidden text-[11px] text-mirai-600 dark:text-mirai-200 font-medium"></p>
+              <p id="splitStatusText" class="hidden text-[11px] text-mirai-600 dark:text-mirai-200 font-medium leading-snug"></p>
+              <!-- Daftar file hasil split (fallback jika browser memblokir multiple download otomatis) -->
+              <div id="splitDownloadList" class="hidden pt-1.5 space-y-1.5"></div>
             </div>
           </div>
 
@@ -429,27 +438,53 @@
           <div id="panel-intelligence" class="tab-panel hidden space-y-4">
             <div>
               <h2 class="text-sm font-bold text-slate-900 dark:text-white mb-1">PDF Intelligence</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Fitur AI untuk memahami isi dokumen lebih cepat.</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Fitur AI untuk memahami dan menerjemahkan isi dokumen lebih cepat.</p>
+            </div>
+
+            <!-- Pilihan Bahasa Target untuk Translate -->
+            <div>
+              <label for="aiTranslateLang" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Bahasa target terjemahan</label>
+              <select
+                id="aiTranslateLang"
+                class="w-full h-9 px-3 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-canvas-dark text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-mirai-500/30"
+              >
+                <option value="Bahasa Indonesia">Bahasa Indonesia</option>
+                <option value="English" selected>English (Inggris)</option>
+                <option value="Japanese">日本語 (Jepang)</option>
+                <option value="Arabic">العربية (Arab)</option>
+              </select>
             </div>
 
             <div class="space-y-2.5">
-              <button onclick="showToast('AI Summarizer segera hadir (Coming Soon)')" class="w-full p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/40 dark:bg-canvas-dark/60 opacity-75 text-left flex items-center justify-between transition-colors cursor-not-allowed">
+              <button
+                type="button"
+                onclick="runAiDemo('summary')"
+                class="w-full p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-canvas-dark hover:border-mirai-400 text-left flex items-center justify-between transition-colors"
+              >
                 <div>
-                  <p class="text-xs font-bold text-slate-700 dark:text-slate-300">AI Summarizer</p>
+                  <p class="text-xs font-bold text-slate-900 dark:text-white">AI Summarizer</p>
                   <p class="text-[11px] text-slate-500 dark:text-slate-400">Rangkum poin penting PDF</p>
                 </div>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300">Coming Soon</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-mirai-50 dark:bg-mirai-500/20 text-mirai-600 dark:text-mirai-200">Gemini AI</span>
               </button>
 
-              <button onclick="showToast('Translate PDF segera hadir (Coming Soon)')" class="w-full p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/40 dark:bg-canvas-dark/60 opacity-75 text-left flex items-center justify-between transition-colors cursor-not-allowed">
+              <button
+                type="button"
+                onclick="runAiDemo('translate')"
+                class="w-full p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-canvas-dark hover:border-mirai-400 text-left flex items-center justify-between transition-colors"
+              >
                 <div>
-                  <p class="text-xs font-bold text-slate-700 dark:text-slate-300">Translate PDF</p>
-                  <p class="text-[11px] text-slate-500 dark:text-slate-400">Terjemahkan tanpa ubah layout</p>
+                  <p class="text-xs font-bold text-slate-900 dark:text-white">Translate PDF</p>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">Terjemahkan isi teks PDF</p>
                 </div>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300">Coming Soon</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-mirai-50 dark:bg-mirai-500/20 text-mirai-600 dark:text-mirai-200">Gemini AI</span>
               </button>
 
-              <button onclick="runAiDemo('markdown')" class="w-full p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-canvas-dark hover:border-mirai-400 text-left flex items-center justify-between transition-colors">
+              <button
+                type="button"
+                onclick="runAiDemo('markdown')"
+                class="w-full p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-canvas-dark hover:border-mirai-400 text-left flex items-center justify-between transition-colors"
+              >
                 <div>
                   <p class="text-xs font-bold text-slate-900 dark:text-white">PDF to Markdown</p>
                   <p class="text-[11px] text-slate-500 dark:text-slate-400">Ekstrak teks rapi format .md</p>
@@ -458,7 +493,7 @@
               </button>
             </div>
 
-            <div id="aiResultBox" class="hidden p-3.5 rounded-xl border border-mirai-200 dark:border-mirai-500/30 bg-mirai-50/60 dark:bg-mirai-500/10 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+            <div id="aiResultBox" class="hidden p-3.5 rounded-xl border border-mirai-200 dark:border-mirai-500/30 bg-mirai-50/60 dark:bg-mirai-500/10 text-xs text-slate-700 dark:text-slate-200 leading-relaxed max-h-64 overflow-y-auto whitespace-pre-wrap">
               <!-- Diisi JS -->
             </div>
           </div>
@@ -468,21 +503,24 @@
             <div>
               <label for="exportFilename" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Nama file hasil</label>
               <div class="flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-canvas-dark overflow-hidden focus-within:ring-2 focus-within:ring-mirai-500/30 focus-within:border-mirai-500">
-                <input id="exportFilename" type="text" value="Laporan_Tahunan_2026_edited" class="flex-1 h-10 sm:h-9 px-3 text-xs bg-transparent text-slate-800 dark:text-slate-100 focus:outline-none" />
-                <span class="h-10 sm:h-9 px-3 bg-slate-50 dark:bg-slate-800 border-l border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-500 flex items-center">.pdf</span>
+                <input id="exportFilename" type="text" value="" placeholder="nama_file_hasil" class="flex-1 h-10 sm:h-9 px-3 text-xs bg-transparent text-slate-800 dark:text-slate-100 focus:outline-none" />
+                <span id="exportExtSuffix" class="h-10 sm:h-9 px-3 bg-slate-50 dark:bg-slate-800 border-l border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-500 flex items-center">.pdf</span>
               </div>
             </div>
 
             <button
+              id="btnExportPdf"
               type="button"
+              disabled
               onclick="exportPdf()"
-              class="w-full h-11 px-4 rounded-xl bg-mirai-500 hover:bg-mirai-600 text-white text-sm font-semibold shadow-sm shadow-mirai-500/20 flex items-center justify-center gap-2 transition-colors"
+              class="w-full h-11 px-4 rounded-xl bg-mirai-500 hover:bg-mirai-600 disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400 dark:disabled:text-slate-600 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm shadow-mirai-500/20 flex items-center justify-center gap-2 transition-colors"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
               </svg>
-              <span>Proses &amp; Unduh PDF</span>
+              <span id="btnExportPdfLabel">Proses &amp; Unduh PDF</span>
             </button>
+            <p id="exportHint" class="text-[11px] text-center text-slate-400 dark:text-slate-500">Unggah PDF untuk mengaktifkan ekspor.</p>
           </div>
 
         </div>
@@ -520,52 +558,7 @@
   </div>
 
   <!-- =========================================================
-       MODAL 2: MERGE & SISIPKAN FILE PDF
-       ========================================================= -->
-  <div id="mergeModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]">
-    <div class="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-800 shadow-2xl">
-      <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between sticky top-0 bg-white dark:bg-surface-dark z-10">
-        <div>
-          <h3 class="text-sm font-bold text-slate-900 dark:text-white">Gabungkan / Sisipkan PDF</h3>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">Pilih file PDF dari perangkat Anda atau gunakan sampel.</p>
-        </div>
-        <button type="button" onclick="closeModal('mergeModal')" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center">✕</button>
-      </div>
-      <div class="p-5 space-y-4">
-        <div>
-          <label for="mergeModalPosition" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Posisi penempatan</label>
-          <select id="mergeModalPosition" class="w-full h-10 px-3 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-canvas-dark text-slate-800 dark:text-slate-100">
-            <option value="end">Di akhir dokumen</option>
-            <option value="start">Di awal dokumen</option>
-            <option value="after-selected">Setelah halaman yang dipilih</option>
-          </select>
-        </div>
-
-        <label class="block border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-mirai-400 rounded-xl p-6 text-center cursor-pointer transition-colors bg-slate-50/50 dark:bg-canvas-dark/50">
-          <input id="modalMergeFileInput" type="file" accept=".pdf" multiple class="hidden" onchange="handleMergeFilesSelected(event)" />
-          <div class="w-10 h-10 mx-auto mb-2 rounded-xl bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200 flex items-center justify-center">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
-            </svg>
-          </div>
-          <p class="text-xs font-bold text-slate-800 dark:text-slate-100">Klik untuk pilih file PDF</p>
-          <p class="text-[11px] text-slate-400 mt-0.5">Bisa pilih lebih dari satu file sekaligus</p>
-        </label>
-
-        <div class="flex items-center justify-between gap-2 pt-1">
-          <button type="button" onclick="insertSampleFileFromModal()" class="h-9 px-3.5 rounded-xl bg-mirai-50 dark:bg-mirai-500/15 hover:bg-mirai-100 text-mirai-600 dark:text-mirai-200 text-xs font-semibold transition-colors">
-            + Tambah 2 Halaman Sampel
-          </button>
-          <button type="button" onclick="closeModal('mergeModal')" class="h-9 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300">
-            Tutup
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- =========================================================
-       MODAL 3: CROP PDF INTERAKTIF
+       MODAL 2: CROP PDF INTERAKTIF
        ========================================================= -->
   <div id="cropModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]">
     <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-800 shadow-2xl">
@@ -661,21 +654,26 @@
             id="signStage"
             class="relative w-full max-w-[300px] sm:max-w-[330px] aspect-[3/4] bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 rounded-xl shadow-md overflow-hidden p-5 flex flex-col justify-between select-none touch-none"
           >
-            <!-- Simulasi Isi Dokumen -->
-            <div class="space-y-2.5 pointer-events-none">
-              <div class="h-3 w-2/3 rounded bg-slate-200 dark:bg-slate-700"></div>
-              <div class="h-2 w-full rounded bg-slate-100 dark:bg-slate-800"></div>
-              <div class="h-2 w-11/12 rounded bg-slate-100 dark:bg-slate-800"></div>
-              <div class="h-2 w-4/5 rounded bg-slate-100 dark:bg-slate-800"></div>
-            </div>
-            <div class="space-y-2 pointer-events-none">
-              <div class="h-2 w-full rounded bg-slate-100 dark:bg-slate-800"></div>
-              <div class="h-2 w-5/6 rounded bg-slate-100 dark:bg-slate-800"></div>
-              <div class="h-2 w-full rounded bg-slate-100 dark:bg-slate-800"></div>
-            </div>
-            <div class="space-y-2 pointer-events-none">
-              <div class="h-2 w-3/4 rounded bg-slate-100 dark:bg-slate-800"></div>
-              <div class="h-2 w-1/2 rounded bg-slate-100 dark:bg-slate-800"></div>
+            <!-- Gambar Asli Halaman PDF yang Dipilih -->
+            <img id="signStageBgImg" src="" alt="Pratinjau Halaman" class="hidden absolute inset-0 w-full h-full object-contain pointer-events-none" />
+
+            <!-- Simulasi Isi Dokumen (Fallback jika belum ada thumbnail) -->
+            <div id="signStagePlaceholder" class="flex-1 flex flex-col justify-between pointer-events-none">
+              <div class="space-y-2.5">
+                <div class="h-3 w-2/3 rounded bg-slate-200 dark:bg-slate-700"></div>
+                <div class="h-2 w-full rounded bg-slate-100 dark:bg-slate-800"></div>
+                <div class="h-2 w-11/12 rounded bg-slate-100 dark:bg-slate-800"></div>
+                <div class="h-2 w-4/5 rounded bg-slate-100 dark:bg-slate-800"></div>
+              </div>
+              <div class="space-y-2">
+                <div class="h-2 w-full rounded bg-slate-100 dark:bg-slate-800"></div>
+                <div class="h-2 w-5/6 rounded bg-slate-100 dark:bg-slate-800"></div>
+                <div class="h-2 w-full rounded bg-slate-100 dark:bg-slate-800"></div>
+              </div>
+              <div class="space-y-2">
+                <div class="h-2 w-3/4 rounded bg-slate-100 dark:bg-slate-800"></div>
+                <div class="h-2 w-1/2 rounded bg-slate-100 dark:bg-slate-800"></div>
+              </div>
             </div>
 
             <!-- Elemen Tanda Tangan yang Bisa Diseret (Draggable) -->
@@ -745,21 +743,19 @@
     </div>
   </div>
 
-  <!-- Toast Container -->
-  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <!-- Toast Container (Tengah-atas, selalu terlihat di atas modal & tidak tertutup keyboard HP) -->
+  <div id="toast-container" class="fixed top-5 left-1/2 -translate-x-1/2 z-[100] w-[calc(100%-2rem)] max-w-md flex flex-col items-center gap-2.5 pointer-events-none"></div>
 
   <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
     const state = {
       activeTab: 'organize',
-      pages: [
-        { id: 1, title: 'Halaman Sampul', rotation: 0, paperLandscape: false, selected: false, crop: null, signature: null },
-        { id: 2, title: 'Daftar Isi', rotation: 0, paperLandscape: false, selected: false, crop: null, signature: null },
-        { id: 3, title: 'Ringkasan Eksekutif', rotation: 0, paperLandscape: false, selected: false, crop: null, signature: null },
-        { id: 4, title: 'Laporan Keuangan Q1–Q4', rotation: 0, paperLandscape: false, selected: false, crop: null, signature: null },
-        { id: 5, title: 'Proyeksi & Target', rotation: 0, paperLandscape: false, selected: false, crop: null, signature: null },
-        { id: 6, title: 'Lampiran', rotation: 0, paperLandscape: false, selected: false, crop: null, signature: null },
-      ],
-      nextPageId: 7,
+      pages: [],
+      nextPageId: 1,
       watermarkOn: false,
       watermarkText: 'RAHASIA',
       pageNumOn: false,
@@ -767,10 +763,10 @@
       pageNumMargin: 'recommended',
       pageNumFirst: 1,
       pageNumFrom: 1,
-      pageNumTo: 6,
+      pageNumTo: 1,
       pageNumFormat: 'number',
       compressLevel: 'medium',
-      baseSizeMB: 2.4,
+      baseSizeMB: 0,
       isProtected: false,
       draggedIndex: null,
       signMode: 'draw',
@@ -779,7 +775,19 @@
       signX: 55,
       signY: 76,
       signW: 36,
+      splitGroups: [],
+      splitDownloadUrls: [],
     };
+
+    function clearSplitDownloadList() {
+      state.splitDownloadUrls.forEach((url) => URL.revokeObjectURL(url));
+      state.splitDownloadUrls = [];
+      const listEl = document.getElementById('splitDownloadList');
+      if (listEl) {
+        listEl.innerHTML = '';
+        listEl.classList.add('hidden');
+      }
+    }
 
     function openModal(id) {
       const el = document.getElementById(id);
@@ -795,17 +803,56 @@
       el.classList.remove('flex');
     }
 
-    function showToast(message) {
+    function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const styles = {
+        success: {
+          wrap: 'bg-white dark:bg-surface-dark border-emerald-200 dark:border-emerald-500/40 text-slate-800 dark:text-slate-100',
+          iconWrap: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+          svg: '<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>',
+        },
+        warning: {
+          wrap: 'bg-white dark:bg-surface-dark border-amber-300 dark:border-amber-500/50 text-slate-800 dark:text-slate-100',
+          iconWrap: 'bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400',
+          svg: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>',
+        },
+        error: {
+          wrap: 'bg-white dark:bg-surface-dark border-rose-200 dark:border-rose-500/40 text-slate-800 dark:text-slate-100',
+          iconWrap: 'bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400',
+          svg: '<path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>',
+        },
+        info: {
+          wrap: 'bg-white dark:bg-surface-dark border-mirai-200 dark:border-mirai-500/40 text-slate-800 dark:text-slate-100',
+          iconWrap: 'bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200',
+          svg: '<path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+        },
+      };
+
+      const cfg = styles[type] || styles.info;
       const toast = document.createElement('div');
-      toast.className = 'pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-medium shadow-lg transform translate-y-2 opacity-0 transition-all duration-200';
-      toast.innerHTML = `<span class="w-2 h-2 rounded-full bg-mirai-500 shrink-0"></span><span>${message}</span>`;
-      container.appendChild(toast);
-      requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
-      setTimeout(() => {
-        toast.classList.add('translate-y-2', 'opacity-0');
+      toast.setAttribute('role', 'alert');
+      toast.className = `pointer-events-auto w-full flex items-center gap-3 px-4 py-3 rounded-2xl border shadow-xl shadow-slate-900/10 dark:shadow-black/40 text-xs sm:text-sm font-medium transform -translate-y-3 opacity-0 transition-all duration-200 ${cfg.wrap}`;
+      toast.innerHTML = `
+        <span class="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${cfg.iconWrap}">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">${cfg.svg}</svg>
+        </span>
+        <span class="flex-1 leading-snug">${message}</span>
+        <button type="button" aria-label="Tutup" class="w-6 h-6 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center shrink-0 transition-colors">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      `;
+
+      const dismiss = () => {
+        toast.classList.add('-translate-y-3', 'opacity-0');
         setTimeout(() => toast.remove(), 220);
-      }, 2400);
+      };
+      toast.querySelector('button').addEventListener('click', dismiss);
+
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.remove('-translate-y-3', 'opacity-0'));
+      setTimeout(dismiss, type === 'warning' || type === 'error' ? 4200 : 2800);
     }
 
     function switchTab(tab) {
@@ -823,12 +870,48 @@
 
     function renderPages() {
       const grid = document.getElementById('pagesGrid');
+      const emptyDropzone = document.getElementById('emptyDropzone');
+      const previewToolbar = document.getElementById('previewToolbar');
+      const btnExport = document.getElementById('btnExportPdf');
+      const exportHint = document.getElementById('exportHint');
+      const hasPages = state.pages.length > 0;
+
+      emptyDropzone.classList.toggle('hidden', hasPages);
+      previewToolbar.classList.toggle('hidden', !hasPages);
+      previewToolbar.classList.toggle('flex', hasPages);
+      grid.classList.toggle('hidden', !hasPages);
+      btnExport.disabled = !hasPages;
+      exportHint.classList.toggle('hidden', hasPages);
+
       const selectedCount = state.pages.filter((p) => p.selected).length;
       const badge = document.getElementById('selectedCountBadge');
       badge.textContent = `${selectedCount} dipilih`;
       badge.classList.toggle('hidden', selectedCount === 0);
 
-      document.getElementById('activeFileMeta').textContent = `${state.pages.length} halaman • ${state.baseSizeMB.toFixed(2)} MB`;
+      // Sinkronkan UI Gabung/Sisipkan dengan kondisi dokumen & pilihan halaman
+      const insertPosWrapper = document.getElementById('insertPositionWrapper');
+      const insertPosSelect = document.getElementById('insertPositionSelect');
+      const optAfterSelected = document.getElementById('optAfterSelected');
+      const btnQuickInsertLabel = document.getElementById('btnQuickInsertLabel');
+      if (insertPosWrapper && insertPosSelect && optAfterSelected && btnQuickInsertLabel) {
+        insertPosWrapper.classList.toggle('hidden', !hasPages);
+        btnQuickInsertLabel.textContent = hasPages ? '+ Tambah / Sisipkan File PDF' : '+ Upload File PDF';
+        optAfterSelected.disabled = selectedCount === 0;
+        optAfterSelected.textContent = selectedCount > 0
+          ? 'Setelah halaman yang dipilih'
+          : 'Setelah halaman yang dipilih (pilih halaman dulu)';
+        if (selectedCount === 0 && insertPosSelect.value === 'after-selected') {
+          insertPosSelect.value = 'end';
+        }
+      }
+
+      document.getElementById('activeFileMeta').textContent = hasPages
+        ? `${state.pages.length} halaman • ${state.baseSizeMB.toFixed(2)} MB`
+        : 'Belum ada PDF aktif';
+      if (!hasPages) {
+        grid.innerHTML = '';
+        return;
+      }
 
       const marginOffset = {
         small: { top: 'top-1', bottom: 'bottom-1', left: 'left-1', right: 'right-1' },
@@ -869,31 +952,36 @@
                 : 'border-slate-200/80 dark:border-slate-800 hover:border-mirai-200'
             }"
           >
-            <!-- Canvas Halaman Simulasi -->
-            <div class="relative aspect-[3/4] rounded-lg bg-slate-100/70 dark:bg-canvas-dark/60 flex items-center justify-center p-2 overflow-hidden">
+            <!-- Canvas Halaman Simulasi (tanpa margin tambahan bila menampilkan PDF asli) -->
+            <div class="relative aspect-[3/4] rounded-lg bg-slate-100/70 dark:bg-canvas-dark/60 flex items-center justify-center p-1.5 overflow-hidden">
               <div
-                class="relative rounded-md bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden flex flex-col justify-between p-2.5 transition-all duration-200 ${
+                class="relative rounded-md bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden flex flex-col justify-between transition-all duration-200 ${
+                  page.thumbnail ? 'p-0' : 'p-2.5'
+                } ${
                   page.paperLandscape ? 'w-full aspect-[4/3]' : 'h-full aspect-[3/4]'
                 }"
               >
-                <!-- Isi Konten (tetap vertikal meski kertas horizontal) -->
-                <div
-                  class="flex-1 flex flex-col justify-between transition-transform duration-200 ${
-                    page.paperLandscape ? 'w-[58%] mx-auto border-x border-dashed border-mirai-200 dark:border-mirai-500/30 px-1.5 py-0.5' : 'w-full'
-                  }"
-                  style="transform: rotate(${page.rotation}deg);"
-                >
-                  <div class="space-y-1.5">
-                    <div class="h-2 w-2/3 rounded bg-slate-200 dark:bg-slate-700"></div>
-                    <div class="h-1.5 w-full rounded bg-slate-100 dark:bg-slate-800"></div>
-                    <div class="h-1.5 w-5/6 rounded bg-slate-100 dark:bg-slate-800"></div>
-                  </div>
-                  <div class="space-y-1">
-                    <div class="h-1.5 w-full rounded bg-slate-100 dark:bg-slate-800"></div>
-                    <div class="h-1.5 w-4/5 rounded bg-slate-100 dark:bg-slate-800"></div>
-                  </div>
-                  <div class="h-1.5 w-1/2 rounded bg-slate-100 dark:bg-slate-800"></div>
-                </div>
+                <!-- Isi Konten: Gambar Asli Halaman PDF jika tersedia -->
+                ${page.thumbnail
+                  ? `<img src="${page.thumbnail}" alt="Hal ${pageNo}" class="w-full h-full object-contain transition-transform duration-200 pointer-events-none" style="transform: rotate(${page.rotation}deg);" />`
+                  : `<div
+                      class="flex-1 flex flex-col justify-between transition-transform duration-200 ${
+                        page.paperLandscape ? 'w-[58%] mx-auto border-x border-dashed border-mirai-200 dark:border-mirai-500/30 px-1.5 py-0.5' : 'w-full'
+                      }"
+                      style="transform: rotate(${page.rotation}deg);"
+                    >
+                      <div class="space-y-1.5">
+                        <div class="h-2 w-2/3 rounded bg-slate-200 dark:bg-slate-700"></div>
+                        <div class="h-1.5 w-full rounded bg-slate-100 dark:bg-slate-800"></div>
+                        <div class="h-1.5 w-5/6 rounded bg-slate-100 dark:bg-slate-800"></div>
+                      </div>
+                      <div class="space-y-1">
+                        <div class="h-1.5 w-full rounded bg-slate-100 dark:bg-slate-800"></div>
+                        <div class="h-1.5 w-4/5 rounded bg-slate-100 dark:bg-slate-800"></div>
+                      </div>
+                      <div class="h-1.5 w-1/2 rounded bg-slate-100 dark:bg-slate-800"></div>
+                    </div>`
+                }
 
                 <!-- Live Crop Overlay -->
                 ${page.crop
@@ -907,7 +995,7 @@
                     </div>`
                   : ''}
 
-                <!-- Live Signature Overlay (Mengikuti koordinat drag X/Y & ukuran) -->
+                <!-- Live Signature Overlay -->
                 ${page.signature
                   ? (page.signature.type === 'draw'
                       ? `<img src="${page.signature.data}" alt="TTD" class="pointer-events-none absolute object-contain" style="left:${page.signature.x}%;top:${page.signature.y}%;width:${page.signature.w}%;" />`
@@ -1062,15 +1150,13 @@
     function confirmDeleteSelectedPages() {
       const selectedCount = state.pages.filter((p) => p.selected).length;
       if (selectedCount === 0) {
-        showToast('Pilih halaman yang ingin dihapus terlebih dahulu');
+        showToast('Pilih halaman yang ingin dihapus terlebih dahulu', 'warning');
         return;
       }
-      if (selectedCount >= state.pages.length) {
-        showToast('Minimal harus tersisa 1 halaman di dalam dokumen');
-        return;
-      }
-      document.getElementById('confirmDeleteDesc').textContent =
-        `Anda akan menghapus ${selectedCount} halaman terpilih dari dokumen ini. Pastikan pilihan Anda sudah benar.`;
+      const isDeletingAll = selectedCount >= state.pages.length;
+      document.getElementById('confirmDeleteDesc').textContent = isDeletingAll
+        ? `Anda akan menghapus semua (${selectedCount}) halaman. Ruang kerja akan kembali ke tampilan awal untuk memilih PDF baru.`
+        : `Anda akan menghapus ${selectedCount} halaman terpilih dari dokumen ini. Pastikan pilihan Anda sudah benar.`;
       openModal('confirmDeleteModal');
     }
 
@@ -1078,30 +1164,42 @@
       const before = state.pages.length;
       state.pages = state.pages.filter((p) => !p.selected);
       const removed = before - state.pages.length;
-      document.getElementById('pageNumTo').value = state.pages.length;
-      state.pageNumTo = state.pages.length;
       closeModal('confirmDeleteModal');
-      renderPages();
-      showToast(`${removed} halaman berhasil dihapus`);
-    }
 
-    function extractSelectedPages() {
-      const picked = state.pages.filter((p) => p.selected);
-      if (picked.length === 0) {
-        showToast('Pilih halaman yang ingin diekstrak terlebih dahulu');
+      if (state.pages.length === 0) {
+        // Reset ke kondisi awal (mode pilih/unggah dokumen)
+        state.baseSizeMB = 0;
+        state.isProtected = false;
+        state.splitGroups = [];
+        clearSplitDownloadList();
+        document.getElementById('activeFileName').textContent = 'Belum ada file PDF';
+        document.getElementById('exportFilename').value = '';
+        document.getElementById('docLockBadge').classList.add('hidden');
+        document.getElementById('splitRangeInput').value = '';
+        document.getElementById('splitStatusText').classList.add('hidden');
+        document.getElementById('aiResultBox').classList.add('hidden');
+        document.getElementById('pageNumTo').value = 1;
+        state.pageNumTo = 1;
+        setCompressLevel(state.compressLevel);
+        syncExportBarMode();
+        renderPages();
+        showToast('Semua halaman dihapus. Silakan pilih file PDF baru.', 'info');
         return;
       }
-      state.pages = picked.map((p) => ({ ...p, selected: false }));
+
       document.getElementById('pageNumTo').value = state.pages.length;
       state.pageNumTo = state.pages.length;
+      handleSplitInputChange();
       renderPages();
-      showToast(`${picked.length} halaman berhasil diekstrak`);
+      showToast(`${removed} halaman berhasil dihapus`, 'success');
     }
 
-    // --- MERGE & SISIPKAN FILE PDF ---
-    function openMergeModal(defaultPos = 'end') {
-      document.getElementById('mergeModalPosition').value = defaultPos;
-      openModal('mergeModal');
+    // --- MERGE & SISIPKAN FILE PDF (LANGSUNG TANPA MODAL) ---
+    function triggerQuickInsert() {
+      const input = document.getElementById('quickInsertFileInput');
+      if (!input) return;
+      input.value = '';
+      input.click();
     }
 
     function insertPagesAt(newPages, pos) {
@@ -1111,7 +1209,7 @@
       } else if (pos === 'after-selected') {
         const selectedIdx = state.pages.findIndex((p) => p.selected);
         if (selectedIdx === -1) {
-          showToast('Pilih 1 halaman dulu jika ingin menyisipkan setelah halaman terpilih');
+          showToast('Pilih 1 halaman dulu jika ingin menyisipkan setelah halaman terpilih', 'warning');
           return false;
         }
         insertIdx = selectedIdx + 1;
@@ -1119,80 +1217,182 @@
 
       state.pages.splice(insertIdx, 0, ...newPages);
       state.baseSizeMB += newPages.length * 0.35;
-      document.getElementById('pageNumTo').value = state.pages.length;
-      state.pageNumTo = state.pages.length;
+      document.getElementById('pageNumTo').value = Math.max(1, state.pages.length);
+      state.pageNumTo = Math.max(1, state.pages.length);
       setCompressLevel(state.compressLevel);
       renderPages();
-      showToast(`${newPages.length} halaman berhasil ditambahkan di posisi ${insertIdx + 1}`);
+      showToast(`${newPages.length} halaman berhasil ditambahkan di posisi ${insertIdx + 1}`, 'success');
       return true;
     }
 
-    function handleMergeFilesSelected(event) {
+    async function handleQuickInsertFiles(event) {
       const files = Array.from(event.target.files || []);
       if (files.length === 0) return;
-      const pos = document.getElementById('mergeModalPosition').value;
-      const newPages = files.map((file) => ({
-        id: state.nextPageId++,
-        title: file.name.replace(/\.[^/.]+$/, ''),
-        rotation: 0,
-        paperLandscape: false,
-        selected: false,
-        crop: null,
-        signature: null,
-      }));
-      if (insertPagesAt(newPages, pos)) {
-        closeModal('mergeModal');
+
+      const isFirstUpload = state.pages.length === 0;
+      const pos = isFirstUpload ? 'end' : (document.getElementById('insertPositionSelect')?.value || 'end');
+      const newPages = [];
+
+      for (const file of files) {
+        if (file.type === 'application/pdf' && window.pdfjsLib) {
+          try {
+            const buffer = await file.arrayBuffer();
+            const sourceBytesCopy = buffer.slice(0);
+            const pdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
+            for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+              const pdfPage = await pdfDoc.getPage(pageNum);
+              const viewport = pdfPage.getViewport({ scale: 0.5 });
+              const canvas = document.createElement('canvas');
+              canvas.width = viewport.width;
+              canvas.height = viewport.height;
+              const ctx = canvas.getContext('2d');
+              await pdfPage.render({ canvasContext: ctx, viewport }).promise;
+              newPages.push({
+                id: state.nextPageId++,
+                title: `${file.name.replace(/\.[^/.]+$/, '')} (Hal ${pageNum})`,
+                rotation: 0,
+                paperLandscape: viewport.width > viewport.height,
+                selected: false,
+                crop: null,
+                signature: null,
+                thumbnail: canvas.toDataURL('image/jpeg', 0.8),
+                sourceBytes: sourceBytesCopy.slice(0),
+                sourcePageIndex: pageNum - 1,
+              });
+            }
+          } catch (err) {
+            newPages.push({
+              id: state.nextPageId++,
+              title: file.name.replace(/\.[^/.]+$/, ''),
+              rotation: 0,
+              paperLandscape: false,
+              selected: false,
+              crop: null,
+              signature: null,
+              thumbnail: null,
+            });
+          }
+        } else {
+          newPages.push({
+            id: state.nextPageId++,
+            title: file.name.replace(/\.[^/.]+$/, ''),
+            rotation: 0,
+            paperLandscape: false,
+            selected: false,
+            crop: null,
+            signature: null,
+            thumbnail: null,
+          });
+        }
       }
+
+      if (isFirstUpload && files[0]) {
+        document.getElementById('activeFileName').textContent = files[0].name;
+        document.getElementById('exportFilename').value = `${files[0].name.replace(/\.[^/.]+$/, '')}_edited`;
+        state.baseSizeMB = Math.max(0.25, files[0].size / (1024 * 1024));
+      }
+
+      insertPagesAt(newPages, pos);
+      handleSplitInputChange();
       event.target.value = '';
     }
 
-    function insertSampleFileFromModal() {
-      const pos = document.getElementById('mergeModalPosition').value;
-      const newPages = [
-        { id: state.nextPageId++, title: `Lampiran Tambahan A`, rotation: 0, paperLandscape: false, selected: false, crop: null, signature: null },
-        { id: state.nextPageId++, title: `Lampiran Tambahan B`, rotation: 0, paperLandscape: false, selected: false, crop: null, signature: null },
-      ];
-      if (insertPagesAt(newPages, pos)) {
-        closeModal('mergeModal');
-      }
-    }
-
-    function applySplitRange() {
-      const val = document.getElementById('splitRangeInput').value.trim();
-      const statusEl = document.getElementById('splitStatusText');
-      if (!val) {
-        showToast('Masukkan rentang halaman, misal: 1-3, 5');
-        return;
-      }
-
-      const indices = new Set();
-      val.split(',').forEach((part) => {
+    function parseSplitGroups(rawValue) {
+      const groups = [];
+      if (!rawValue || state.pages.length === 0) return groups;
+      rawValue.split(',').forEach((part) => {
         const trimmed = part.trim();
+        if (!trimmed) return;
+        const pageIndices = [];
         if (trimmed.includes('-')) {
           const [startStr, endStr] = trimmed.split('-');
           const start = parseInt(startStr, 10);
           const end = parseInt(endStr, 10);
           if (!isNaN(start) && !isNaN(end)) {
-            for (let i = Math.min(start, end); i <= Math.max(start, end); i++) {
-              if (i >= 1 && i <= state.pages.length) indices.add(i - 1);
+            const minP = Math.min(start, end);
+            const maxP = Math.max(start, end);
+            for (let i = minP; i <= maxP; i++) {
+              if (i >= 1 && i <= state.pages.length) pageIndices.push(i - 1);
             }
           }
         } else {
           const num = parseInt(trimmed, 10);
-          if (!isNaN(num) && num >= 1 && num <= state.pages.length) indices.add(num - 1);
+          if (!isNaN(num) && num >= 1 && num <= state.pages.length) pageIndices.push(num - 1);
+        }
+        if (pageIndices.length > 0) {
+          groups.push({ label: trimmed.replace(/\s+/g, ''), indices: pageIndices });
         }
       });
+      return groups;
+    }
 
-      if (indices.size === 0) {
-        showToast(`Rentang tidak valid (maksimal halaman ${state.pages.length})`);
+    function syncExportBarMode() {
+      const extEl = document.getElementById('exportExtSuffix');
+      const labelEl = document.getElementById('btnExportPdfLabel');
+      const clearBtn = document.getElementById('btnClearSplit');
+      const optTag = document.getElementById('splitOptionalTag');
+      const rawVal = (document.getElementById('splitRangeInput')?.value || '').trim();
+      const count = state.splitGroups.length;
+
+      if (clearBtn && optTag) {
+        clearBtn.classList.toggle('hidden', !rawVal);
+        optTag.classList.toggle('hidden', !!rawVal);
+      }
+
+      if (!extEl || !labelEl) return;
+      extEl.textContent = '.pdf';
+      if (count > 1) {
+        labelEl.textContent = `Proses & Unduh Split (${count} File PDF)`;
+      } else if (count === 1) {
+        labelEl.textContent = `Proses & Unduh Split (1 PDF)`;
+      } else {
+        labelEl.textContent = 'Proses & Unduh PDF';
+      }
+    }
+
+    function handleSplitInputChange() {
+      const input = document.getElementById('splitRangeInput');
+      const statusEl = document.getElementById('splitStatusText');
+      if (!input || !statusEl) return;
+
+      clearSplitDownloadList();
+      const rawVal = input.value.trim();
+      if (!rawVal) {
+        state.splitGroups = [];
+        statusEl.classList.add('hidden');
+        syncExportBarMode();
         return;
       }
 
-      state.pages.forEach((p, idx) => (p.selected = indices.has(idx)));
-      statusEl.textContent = `✓ ${indices.size} halaman (${val}) ditandai siap diekstrak/dipisah.`;
-      statusEl.classList.remove('hidden');
-      renderPages();
-      showToast(`Split diterapkan pada rentang: ${val}`);
+      if (state.pages.length === 0) {
+        state.splitGroups = [];
+        statusEl.textContent = 'Unggah file PDF terlebih dahulu untuk memakai rentang split.';
+        statusEl.classList.remove('hidden');
+        syncExportBarMode();
+        return;
+      }
+
+      const groups = parseSplitGroups(rawVal);
+      state.splitGroups = groups;
+
+      if (groups.length === 0) {
+        statusEl.textContent = `Rentang belum valid (halaman tersedia: 1–${state.pages.length}).`;
+        statusEl.classList.remove('hidden');
+      } else if (groups.length === 1) {
+        statusEl.textContent = `✓ Mode Split aktif: 1 file PDF (hal. ${groups[0].label}) siap diunduh di tombol bawah.`;
+        statusEl.classList.remove('hidden');
+      } else {
+        statusEl.textContent = `✓ Mode Split aktif: ${groups.length} file PDF terpisah (${groups.map((g) => g.label).join(', ')}) siap diunduh.`;
+        statusEl.classList.remove('hidden');
+      }
+
+      syncExportBarMode();
+    }
+
+    function clearSplitRange() {
+      const input = document.getElementById('splitRangeInput');
+      if (input) input.value = '';
+      handleSplitInputChange();
     }
 
     // --- EDIT, WATERMARK & NOMOR HALAMAN ---
@@ -1218,7 +1418,7 @@
       state.pageNumMargin = document.getElementById('pageNumMargin').value;
       state.pageNumFirst = Math.max(1, parseInt(document.getElementById('pageNumFirst').value, 10) || 1);
       state.pageNumFrom = Math.max(1, parseInt(document.getElementById('pageNumFrom').value, 10) || 1);
-      state.pageNumTo = Math.max(1, parseInt(document.getElementById('pageNumTo').value, 10) || state.pages.length);
+      state.pageNumTo = Math.max(1, parseInt(document.getElementById('pageNumTo').value, 10) || Math.max(1, state.pages.length));
       state.pageNumFormat = document.getElementById('pageNumFormat').value;
 
       document.getElementById('pageNumberConfig').classList.toggle('hidden', !state.pageNumOn);
@@ -1227,6 +1427,10 @@
 
     // --- CROP PDF INTERAKTIF ---
     function openCropModal() {
+      if (state.pages.length === 0) {
+        showToast('Unggah file PDF terlebih dahulu untuk memotong halaman', 'warning');
+        return;
+      }
       updateCropPreview();
       openModal('cropModal');
     }
@@ -1248,7 +1452,7 @@
       updateCropPreview();
       state.pages.forEach((p) => (p.crop = null));
       renderPages();
-      showToast('Crop margin direset');
+      showToast('Crop margin direset', 'info');
     }
 
     function applyCrop() {
@@ -1267,10 +1471,10 @@
       targets.forEach((p) => (p.crop = isZero ? null : { ...cropData }));
       closeModal('cropModal');
       renderPages();
-      showToast(isZero ? 'Area crop dibersihkan' : `Crop diterapkan pada ${targets.length} halaman`);
+      showToast(isZero ? 'Area crop dibersihkan' : `Crop diterapkan pada ${targets.length} halaman`, 'success');
     }
 
-    // --- SIGN PDF INTERAKTIF (CANVAS + TEKS + DRAG DI PRATINJAU BESAR) ---
+    // --- SIGN PDF INTERAKTIF ---
     let signCtx = null;
     let isDrawingSign = false;
     let signDragInitialized = false;
@@ -1292,6 +1496,167 @@
         liveImg.classList.add('hidden');
         liveText.classList.remove('hidden');
         liveText.textContent = 'Area TTD';
+      }
+    }
+
+    // --- EKSPOR PDF / SPLIT ZIP ---
+    async function buildPdfBytesForIndices(indices) {
+      const { PDFDocument, rgb, degrees, StandardFonts } = PDFLib;
+      const outPdf = await PDFDocument.create();
+      const font = await outPdf.embedFont(StandardFonts.HelveticaBold);
+
+      for (let i = 0; i < indices.length; i++) {
+        const p = state.pages[indices[i]];
+        if (!p || !p.sourceBytes) continue;
+
+        const srcPdf = await PDFDocument.load(p.sourceBytes, { ignoreEncryption: true });
+        const [copiedPage] = await outPdf.copyPages(srcPdf, [p.sourcePageIndex]);
+        if (p.rotation) {
+          const currentRot = copiedPage.getRotation().angle || 0;
+          copiedPage.setRotation(degrees((currentRot + p.rotation) % 360));
+        }
+
+        const { width, height } = copiedPage.getSize();
+
+        // Terapkan Watermark jika aktif
+        if (state.watermarkOn && state.watermarkText) {
+          copiedPage.drawText(state.watermarkText.toUpperCase(), {
+            x: width * 0.2,
+            y: height * 0.45,
+            size: Math.max(24, Math.min(width, height) * 0.08),
+            font,
+            color: rgb(0.36, 0.42, 0.94),
+            opacity: 0.22,
+            rotate: degrees(45),
+          });
+        }
+
+        // Terapkan Nomor Halaman jika aktif
+        const pageNo = i + 1;
+        if (state.pageNumOn && pageNo >= state.pageNumFrom && pageNo <= state.pageNumTo) {
+          const label = formatPageNum((pageNo - state.pageNumFrom) + state.pageNumFirst, indices.length, state.pageNumFormat);
+          const marginPx = state.pageNumMargin === 'small' ? 14 : state.pageNumMargin === 'large' ? 36 : 24;
+          let x = width / 2 - 8;
+          let y = marginPx;
+          if (state.pageNumPos.startsWith('top')) y = height - marginPx - 10;
+          if (state.pageNumPos.endsWith('left')) x = marginPx;
+          if (state.pageNumPos.endsWith('right')) x = width - marginPx - 24;
+          copiedPage.drawText(label, { x, y, size: 10, font, color: rgb(0.15, 0.15, 0.15) });
+        }
+
+        outPdf.addPage(copiedPage);
+      }
+
+      return await outPdf.save();
+    }
+
+    async function exportPdf() {
+      if (state.pages.length === 0) {
+        showToast('Unggah file PDF terlebih dahulu', 'warning');
+        return;
+      }
+      if (!window.PDFLib) {
+        showToast('Library pemroses PDF belum siap, coba muat ulang halaman', 'error');
+        return;
+      }
+
+      const rawSplitInput = (document.getElementById('splitRangeInput')?.value || '').trim();
+      if (rawSplitInput && state.splitGroups.length === 0) {
+        showToast(`Rentang split tidak valid (maksimal halaman ${state.pages.length})`, 'warning');
+        return;
+      }
+
+      const btn = document.getElementById('btnExportPdf');
+      const labelEl = document.getElementById('btnExportPdfLabel');
+      const prevLabel = labelEl ? labelEl.textContent : 'Proses & Unduh PDF';
+      btn.disabled = true;
+      if (labelEl) labelEl.textContent = 'Memproses...';
+
+      try {
+        const baseName = (document.getElementById('exportFilename').value || '').trim().replace(/\.(pdf|zip)$/i, '') || 'dokumen_hasil';
+
+        // MODE SPLIT > 1 RENTANG -> MULTIPLE DOWNLOAD PDF BERJEDA + DAFTAR TOMBOL CADANGAN
+        if (state.splitGroups.length > 1) {
+          clearSplitDownloadList();
+          const generatedItems = [];
+
+          for (const group of state.splitGroups) {
+            const bytes = await buildPdfBytesForIndices(group.indices);
+            const blob = new Blob([bytes], { type: 'application/pdf' });
+            const url = URL.createObjectURL(blob);
+            state.splitDownloadUrls.push(url);
+            generatedItems.push({
+              filename: `${baseName}_${group.label}.pdf`,
+              label: group.label,
+              pageCount: group.indices.length,
+              url,
+            });
+          }
+
+          // Tampilkan tombol unduh per file di bawah input split agar mudah diunduh ulang / jika browser menahan
+          const listEl = document.getElementById('splitDownloadList');
+          if (listEl) {
+            listEl.innerHTML = generatedItems
+              .map(
+                (item) => `
+                  <a
+                    href="${item.url}"
+                    download="${item.filename}"
+                    class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-mirai-200/80 dark:border-mirai-500/30 bg-white dark:bg-surface-dark hover:bg-mirai-50/70 dark:hover:bg-mirai-500/15 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors"
+                  >
+                    <span class="truncate">${item.filename}</span>
+                    <span class="shrink-0 text-mirai-600 dark:text-mirai-200">Unduh ↓</span>
+                  </a>
+                `
+              )
+              .join('');
+            listEl.classList.remove('hidden');
+          }
+
+          // Trigger multiple download berjeda (450ms antar file)
+          for (let i = 0; i < generatedItems.length; i++) {
+            const item = generatedItems[i];
+            const a = document.createElement('a');
+            a.href = item.url;
+            a.download = item.filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            if (i < generatedItems.length - 1) {
+              await new Promise((resolve) => setTimeout(resolve, 450));
+            }
+          }
+
+          showToast(`Mengunduh ${generatedItems.length} file PDF terpisah! Jika browser menahan file berikutnya, klik tombol di daftar hasil.`, 'success');
+          return;
+        }
+
+        // MODE SPLIT 1 RENTANG ATAU FULL PDF
+        const targetIndices = state.splitGroups.length === 1
+          ? state.splitGroups[0].indices
+          : state.pages.map((_, idx) => idx);
+
+        const pdfBytes = await buildPdfBytesForIndices(targetIndices);
+        const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        const finalName = `${baseName}.pdf`;
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = finalName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        showToast(`Berhasil mengunduh ${finalName}!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal mengekspor PDF. Pastikan file tidak rusak.', 'error');
+      } finally {
+        btn.disabled = state.pages.length === 0;
+        if (labelEl) labelEl.textContent = prevLabel;
+        syncExportBarMode();
       }
     }
 
@@ -1417,6 +1782,28 @@
     function openSignModal() {
       const selected = state.pages.find((p) => p.selected) || state.pages[state.pages.length - 1];
       document.getElementById('signPreviewPageTitle').textContent = selected ? `Pratinjau: ${selected.title}` : 'Pratinjau Penempatan';
+
+      const stage = document.getElementById('signStage');
+      const bgImg = document.getElementById('signStageBgImg');
+      const placeholder = document.getElementById('signStagePlaceholder');
+
+      if (selected && selected.thumbnail) {
+        bgImg.src = selected.thumbnail;
+        bgImg.style.transform = `rotate(${selected.rotation || 0}deg)`;
+        bgImg.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+        stage.classList.remove('p-5');
+        stage.classList.toggle('aspect-[4/3]', !!selected.paperLandscape);
+        stage.classList.toggle('aspect-[3/4]', !selected.paperLandscape);
+      } else {
+        bgImg.classList.add('hidden');
+        bgImg.src = '';
+        placeholder.classList.remove('hidden');
+        stage.classList.add('p-5');
+        stage.classList.remove('aspect-[4/3]');
+        stage.classList.add('aspect-[3/4]');
+      }
+
       openModal('signModal');
       initSignCanvas();
       initDraggableSignStage();
@@ -1459,7 +1846,7 @@
 
       if (state.signMode === 'draw') {
         if (!state.hasDrawnSign) {
-          showToast('Gambar tanda tangan terlebih dahulu di kanvas');
+          showToast('Gambar tanda tangan terlebih dahulu di kanvas', 'warning');
           return;
         }
         const canvas = document.getElementById('signCanvas');
@@ -1467,7 +1854,7 @@
       } else {
         const text = document.getElementById('signTextInput').value.trim();
         if (!text) {
-          showToast('Ketik nama tanda tangan terlebih dahulu');
+          showToast('Ketik nama tanda tangan terlebih dahulu', 'warning');
           return;
         }
         sigObj = { type: 'type', data: text, x: state.signX, y: state.signY, w: state.signW };
@@ -1482,33 +1869,33 @@
       targets.forEach((p) => (p.signature = { ...sigObj }));
       closeModal('signModal');
       renderPages();
-      showToast(`Tanda tangan ditempel pada ${targets.length} halaman`);
+      showToast(`Tanda tangan ditempel pada ${targets.length} halaman`, 'success');
     }
 
     function removeSignatures() {
       state.pages.forEach((p) => (p.signature = null));
       closeModal('signModal');
       renderPages();
-      showToast('Semua tanda tangan dihapus dari pratinjau');
+      showToast('Semua tanda tangan dihapus dari pratinjau', 'info');
     }
 
     // --- OPTIMASI & KEAMANAN ---
     function applyProtectPdf() {
       const pwd = document.getElementById('pdfPasswordInput').value.trim();
       if (!pwd) {
-        showToast('Masukkan password terlebih dahulu untuk mengunci PDF');
+        showToast('Masukkan password terlebih dahulu untuk mengunci PDF', 'warning');
         return;
       }
       state.isProtected = true;
       document.getElementById('docLockBadge').classList.remove('hidden');
-      showToast('PDF ditandai terkunci dengan password saat ekspor');
+      showToast('PDF ditandai terkunci dengan password saat ekspor', 'success');
     }
 
     function applyUnlockPdf() {
       state.isProtected = false;
       document.getElementById('pdfPasswordInput').value = '';
       document.getElementById('docLockBadge').classList.add('hidden');
-      showToast('Proteksi password dilepas');
+      showToast('Proteksi password dilepas', 'info');
     }
 
     function runOptimizeAction(type) {
@@ -1517,13 +1904,16 @@
       box.textContent = type === 'ocr'
         ? '✓ Mode OCR PDF aktif: lapisan teks dapat dicari akan diproses saat ekspor (VPS API).'
         : '✓ Mode Repair PDF aktif: struktur XREF & objek rusak akan diperbaiki saat ekspor.';
-      showToast(type === 'ocr' ? 'OCR PDF diaktifkan' : 'Repair PDF diaktifkan');
+      showToast(type === 'ocr' ? 'OCR PDF diaktifkan' : 'Repair PDF diaktifkan', 'success');
     }
 
     function setCompressLevel(level) {
       state.compressLevel = level;
       const ratio = { low: 0.8, medium: 0.6, high: 0.35 };
-      document.getElementById('compressSizeLabel').textContent = `~${(state.baseSizeMB * ratio[level]).toFixed(2)} MB`;
+      const labelEl = document.getElementById('compressSizeLabel');
+      if (labelEl) {
+        labelEl.textContent = `~${(state.baseSizeMB * (ratio[level] || 0.6)).toFixed(2)} MB`;
+      }
       document.querySelectorAll('.opt-comp-btn').forEach((btn) => {
         const active = btn.dataset.clevel === level;
         btn.className = active
@@ -1532,33 +1922,174 @@
       });
     }
 
-    function runAiDemo(type) {
-      const box = document.getElementById('aiResultBox');
-      box.classList.remove('hidden');
-      if (type === 'summary') {
-        box.innerHTML = '<strong>Ringkasan AI:</strong> Dokumen ini berisi laporan kinerja tahunan 6 halaman yang menyoroti pertumbuhan kuartal 1–4 serta target ekspansi tahun berikutnya.';
-      } else if (type === 'translate') {
-        box.innerHTML = '<strong>Translate PDF:</strong> Siap menerjemahkan 6 halaman ke Bahasa Inggris dengan menjaga tata letak tabel dan font asli (via VPS API).';
-      } else {
-        box.innerHTML = '<strong>PDF to Markdown:</strong> Struktur teks berhasil diekstrak menjadi format <code># Laporan Tahunan 2026</code> dan siap diunduh sebagai <code>.md</code>.';
+    async function extractTextFromLoadedPages() {
+      if (!window.pdfjsLib || state.pages.length === 0) return '';
+      const chunks = [];
+      const seen = new Set();
+
+      for (let i = 0; i < state.pages.length; i++) {
+        const p = state.pages[i];
+        if (!p.sourceBytes) continue;
+        const key = `${p.sourceBytes.byteLength}-${p.sourcePageIndex}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        try {
+          const copy = p.sourceBytes.slice(0);
+          const doc = await pdfjsLib.getDocument({ data: copy }).promise;
+          const page = await doc.getPage(p.sourcePageIndex + 1);
+          const content = await page.getTextContent();
+          const text = content.items.map((item) => item.str).join(' ').trim();
+          if (text) chunks.push(`[Halaman ${i + 1}]\n${text}`);
+        } catch (e) {
+          console.warn('Gagal ekstrak teks halaman', i + 1, e);
+        }
+      }
+      return chunks.join('\n\n').slice(0, 18000);
+    }
+
+    async function callGeminiApi(promptText) {
+      // Gunakan string kosong di preview Canvas agar key disuntikkan aman saat runtime.
+      // Di production SakuBerkas, arahkan fetch ini ke backend FastAPI (/api/v1/ai) yang membaca GEMINI_API_KEY dari .env.
+      const apiKey = '';
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const payload = {
+        contents: [{ parts: [{ text: promptText }] }],
+      };
+
+      const maxRetries = 3;
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (response.ok) {
+          const result = await response.json();
+          return result?.candidates?.[0]?.content?.parts?.[0]?.text || 'Tidak ada respons teks dari Gemini.';
+        }
+        if (response.status === 429 && attempt < maxRetries) {
+          await new Promise((res) => setTimeout(res, delay));
+          delay *= 2;
+          continue;
+        }
+        throw new Error(`HTTP ${response.status}`);
       }
     }
 
-    function exportPdf() {
-      const name = document.getElementById('exportFilename').value.trim() || 'dokumen_hasil';
-      showToast(`Memproses & mengunduh ${name}.pdf...`);
+    async function runAiDemo(type) {
+      const box = document.getElementById('aiResultBox');
+      if (state.pages.length === 0) {
+        showToast('Unggah file PDF terlebih dahulu untuk memakai PDF Intelligence.', 'warning');
+        return;
+      }
+
+      box.classList.remove('hidden');
+      box.textContent = 'Mengekstrak teks PDF & memproses dengan Gemini AI...';
+
+      const docText = await extractTextFromLoadedPages();
+      if (!docText) {
+        box.textContent = 'Teks tidak ditemukan di PDF ini (kemungkinan berupa hasil scan gambar). Jalankan OCR terlebih dahulu.';
+        showToast('Tidak ada teks digital yang dapat diekstrak.', 'warning');
+        return;
+      }
+
+      if (type === 'markdown') {
+        box.textContent = `# Ekstraksi Markdown\n\n${docText}`;
+        showToast('PDF berhasil diekstrak ke format Markdown!', 'success');
+        return;
+      }
+
+      try {
+        if (type === 'summary') {
+          const prompt = `Ringkas isi dokumen PDF berikut dalam Bahasa Indonesia secara terstruktur (Ringkasan Singkat + Poin-Poin Utama):\n\n${docText}`;
+          const output = await callGeminiApi(prompt);
+          box.textContent = output;
+          showToast('Ringkasan AI selesai dibuat!', 'success');
+        } else if (type === 'translate') {
+          const targetLang = document.getElementById('aiTranslateLang')?.value || 'English';
+          const prompt = `Terjemahkan teks dokumen PDF berikut ke dalam ${targetLang} dengan tetap menjaga kerapian struktur dan penomoran halaman:\n\n${docText}`;
+          const output = await callGeminiApi(prompt);
+          box.textContent = output;
+          showToast(`Berhasil diterjemahkan ke ${targetLang}!`, 'success');
+        }
+      } catch (err) {
+        console.error(err);
+        box.textContent = 'Gagal terhubung ke Gemini API. Pastikan koneksi aktif atau gunakan endpoint backend (.env) saat deployment.';
+        showToast('Gagal memproses permintaan AI.', 'error');
+      }
     }
 
-    document.getElementById('mergeFileInput').addEventListener('change', (e) => {
+    document.getElementById('mergeFileInput').addEventListener('change', async (e) => {
       const files = Array.from(e.target.files || []);
       if (files.length === 0) return;
       const first = files[0];
       document.getElementById('activeFileName').textContent = first.name;
       document.getElementById('exportFilename').value = `${first.name.replace(/\.[^/.]+$/, '')}_edited`;
       state.baseSizeMB = Math.max(0.25, first.size / (1024 * 1024));
+      state.pages = [];
+
+      for (const file of files) {
+        if (file.type === 'application/pdf' && window.pdfjsLib) {
+          try {
+            const buffer = await file.arrayBuffer();
+            const sourceBytesCopy = buffer.slice(0);
+            const pdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
+            for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+              const pdfPage = await pdfDoc.getPage(pageNum);
+              const viewport = pdfPage.getViewport({ scale: 0.5 });
+              const canvas = document.createElement('canvas');
+              canvas.width = viewport.width;
+              canvas.height = viewport.height;
+              const ctx = canvas.getContext('2d');
+              await pdfPage.render({ canvasContext: ctx, viewport }).promise;
+              state.pages.push({
+                id: state.nextPageId++,
+                title: `${file.name.replace(/\.[^/.]+$/, '')} (Hal ${pageNum})`,
+                rotation: 0,
+                paperLandscape: viewport.width > viewport.height,
+                selected: false,
+                crop: null,
+                signature: null,
+                thumbnail: canvas.toDataURL('image/jpeg', 0.8),
+                sourceBytes: sourceBytesCopy.slice(0),
+                sourcePageIndex: pageNum - 1,
+              });
+            }
+          } catch (err) {
+            state.pages.push({
+              id: state.nextPageId++,
+              title: file.name.replace(/\.[^/.]+$/, ''),
+              rotation: 0,
+              paperLandscape: false,
+              selected: false,
+              crop: null,
+              signature: null,
+              thumbnail: null,
+            });
+          }
+        } else {
+          state.pages.push({
+            id: state.nextPageId++,
+            title: file.name.replace(/\.[^/.]+$/, ''),
+            rotation: 0,
+            paperLandscape: false,
+            selected: false,
+            crop: null,
+            signature: null,
+            thumbnail: null,
+          });
+        }
+      }
+
+      document.getElementById('pageNumTo').value = Math.max(1, state.pages.length);
+      state.pageNumTo = Math.max(1, state.pages.length);
       setCompressLevel(state.compressLevel);
+      handleSplitInputChange();
       renderPages();
-      showToast(`File ${first.name} berhasil dimuat`);
+      showToast(`File ${first.name} berhasil dimuat (${state.pages.length} halaman)`, 'success');
       e.target.value = '';
     });
 

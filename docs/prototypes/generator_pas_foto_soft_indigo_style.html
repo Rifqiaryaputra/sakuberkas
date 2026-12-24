@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Generator Pas Foto A4 — Ganti Background Otomatis &amp; Siap Cetak</title>
+  <title>Generator Pas Foto — Crop, Ganti Background &amp; Layout A4</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- Library Asli dari generatorPhoto.html (jsPDF + MediaPipe Selfie Segmentation) -->
+  <!-- Library: jsPDF + MediaPipe Selfie Segmentation -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
 
@@ -63,13 +63,9 @@
       border-color: #5b6bf0;
       box-shadow: inset 0 0 0 3px #ffffff;
     }
-
     .dark .radio-card {
       background-color: #161a23;
       border-color: #1e293b;
-    }
-    .dark .radio-card:hover:not(:has(input:checked)) {
-      background-color: #1e2430;
     }
     .dark .radio-card:has(input:checked) {
       border-color: #5b6bf0;
@@ -93,9 +89,29 @@
       box-shadow: 0 0 0 1px #5b6bf0;
     }
 
+    /* Checkerboard untuk pratinjau transparan (Hapus Latar) */
+    .checkerboard {
+      background-image:
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      background-color: #f8fafc;
+    }
+    .dark .checkerboard {
+      background-image:
+        linear-gradient(45deg, #334155 25%, transparent 25%),
+        linear-gradient(-45deg, #334155 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #334155 75%),
+        linear-gradient(-45deg, transparent 75%, #334155 75%);
+      background-color: #1e293b;
+    }
+
     #preview-canvas {
       width: 100%;
-      max-width: 480px;
+      max-width: 440px;
       height: auto;
       background-color: #ffffff;
       margin: 0 auto;
@@ -105,16 +121,14 @@
 </head>
 <body class="font-sans bg-canvas-light text-slate-800 dark:bg-canvas-dark dark:text-slate-100 transition-colors duration-200 antialiased min-h-screen flex flex-col overflow-x-hidden">
 
-  <!-- =========================================================
-       TOP HEADER (Konsisten dengan PDF Studio & Konversi Dokumen)
-       ========================================================= -->
+  <!-- TOP HEADER -->
   <header class="w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-5 pb-2 sm:pb-3 flex items-center justify-between gap-3">
     <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
       <a href="#" onclick="showAppToast('Halaman Generator Pas Foto aktif', 'info'); return false;" class="text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white shrink-0">
         Pas Foto <span class="text-mirai-500">Studio</span>
       </a>
       <span class="hidden sm:inline-block h-4 w-px bg-slate-200 dark:bg-slate-700"></span>
-      <span class="hidden sm:inline-block text-xs text-slate-400 dark:text-slate-500 truncate">AI Ganti Background &amp; Layout A4</span>
+      <span class="hidden sm:inline-block text-xs text-slate-400 dark:text-slate-500 truncate">Crop Presisi, AI Background &amp; Layout A4</span>
     </div>
 
     <div class="flex items-center gap-2 shrink-0">
@@ -129,7 +143,6 @@
         <span>PDF Studio</span>
       </button>
 
-      <!-- Dark / Light Mode Toggle -->
       <button
         id="themeToggle"
         title="Ganti Tema"
@@ -145,499 +158,686 @@
     </div>
   </header>
 
-  <!-- =========================================================
-       MAIN WORKSPACE
-       ========================================================= -->
+  <!-- MAIN WORKSPACE -->
   <main class="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 pb-12 pt-3 sm:pt-4">
 
     <!-- Hero Title -->
     <div class="text-center max-w-2xl mx-auto mb-5 sm:mb-7 px-2">
       <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-2">
-        Generator <span class="bg-gradient-to-r from-mirai-600 to-mirai-500 bg-clip-text text-transparent">Pas Foto A4</span>
+        Buat Pas Foto <span class="bg-gradient-to-r from-mirai-600 to-mirai-500 bg-clip-text text-transparent">3×4, 2×3, dan 4×6</span>
       </h1>
       <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-        Otomatis ganti warna background dengan AI, crop presisi, dan susun pas foto siap cetak ke kertas A4 (300 DPI).
+        Potong foto dengan DPI presisi, ganti latar merah/biru/putih atau transparan, atur posisi wajah, lalu susun ke kertas A4 siap cetak.
       </p>
     </div>
 
-    <!-- =========================================================
-         MAIN CARD (Soft Indigo Workspace)
-         ========================================================= -->
+    <!-- MAIN CARD -->
     <section class="bg-white dark:bg-surface-dark border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
-      <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 dark:divide-slate-800/80">
 
-        <!-- =====================================================
-             KOLOM KIRI: STEPPER & PENGATURAN (6 cols)
-             ===================================================== -->
-        <div class="lg:col-span-6 p-4 sm:p-6 md:p-7">
+      <!-- TOP STEPPER BAR -->
+      <div class="px-4 sm:px-6 py-3 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-1.5 bg-slate-100/80 dark:bg-canvas-dark p-1 rounded-xl border border-slate-200/70 dark:border-slate-800 w-full sm:w-auto">
+          <button
+            type="button"
+            id="tab-step-1"
+            onclick="switchWorkflowStep(1)"
+            class="flex-1 sm:flex-initial py-2 px-3.5 rounded-lg font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 bg-mirai-500 text-white shadow-sm"
+          >
+            <span class="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[11px] font-bold">1</span>
+            <span>Pas Foto Satuan</span>
+          </button>
+          <button
+            type="button"
+            id="tab-step-2"
+            onclick="switchWorkflowStep(2)"
+            class="flex-1 sm:flex-initial py-2 px-3.5 rounded-lg font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+          >
+            <span class="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-[11px] font-bold">2</span>
+            <span>Layout Cetak A4</span>
+          </button>
+        </div>
+      </div>
 
-          <!-- STEPPER INDICATOR (Tahap 1 vs Tahap 2) -->
-          <div class="flex items-center gap-1.5 mb-6 bg-slate-100/80 dark:bg-canvas-dark p-1 rounded-xl border border-slate-200/70 dark:border-slate-800">
-            <button
-              type="button"
-              id="tab-step-1"
-              onclick="switchWorkflowStep(1)"
-              class="flex-1 py-2.5 px-3 rounded-lg font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 bg-mirai-500 text-white shadow-sm"
-            >
-              <span class="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[11px] font-bold">1</span>
-              <span>Foto &amp; Background</span>
-            </button>
-            <button
-              type="button"
-              id="tab-step-2"
-              onclick="switchWorkflowStep(2)"
-              class="flex-1 py-2.5 px-3 rounded-lg font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-            >
-              <span class="w-5 h-5 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-[11px] font-bold">2</span>
-              <span>Ukuran &amp; Layout A4</span>
-            </button>
+      <!-- =====================================================
+           TAHAP 1: INTERACTIVE CROP + SETTING SATUAN (SESUAI GAMBAR)
+           ===================================================== -->
+      <div id="step-1-panel" class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 dark:divide-slate-800/80">
+
+        <!-- KIRI: PRATINJAU CROP & POSISI WAJAH (5 cols) -->
+        <div class="lg:col-span-5 p-5 sm:p-7 bg-slate-50/50 dark:bg-canvas-dark/30 flex flex-col items-center justify-center">
+          <input type="file" id="image-upload" accept="image/jpeg, image/png, image/webp" class="hidden" />
+
+          <!-- Empty Dropzone -->
+          <div
+            id="drop-zone"
+            onclick="document.getElementById('image-upload').click()"
+            class="w-full max-w-[300px] aspect-[3/4] border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl bg-white dark:bg-surface-dark hover:bg-mirai-50/40 dark:hover:bg-mirai-500/10 hover:border-mirai-500 transition-all flex flex-col items-center justify-center text-center p-6 cursor-pointer"
+          >
+            <div class="w-14 h-14 rounded-2xl bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200 flex items-center justify-center mb-3.5">
+              <i class="fa-solid fa-camera-retro text-xl"></i>
+            </div>
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-1">Pilih Foto Anda</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-4">Seret ke sini atau klik untuk unggah (JPG, PNG, WebP)</p>
+            <span class="px-3.5 py-2 rounded-xl bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200 text-xs font-semibold">
+              Pilih dari Perangkat
+            </span>
           </div>
 
-          <!-- ==================== TAHAP 1: UNGGAH & GANTI BACKGROUND ==================== -->
-          <div id="step-1-panel" class="space-y-5">
-            <div>
-              <h2 class="text-sm font-bold text-slate-900 dark:text-white mb-0.5">1. Unggah &amp; Edit Background</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Unggah foto wajah, lalu pilih warna latar belakang otomatis.</p>
-            </div>
-
-            <!-- Dropzone Upload -->
+          <!-- Active Interactive Cropper -->
+          <div id="crop-stage-wrapper" class="hidden w-full flex-col items-center">
+            <!-- Canvas Bingkai Crop -->
             <div
-              id="drop-zone"
-              class="relative group border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-2xl bg-slate-50/70 dark:bg-canvas-dark hover:bg-mirai-50/40 dark:hover:bg-mirai-500/10 hover:border-mirai-500 transition-all py-7 px-5 flex flex-col items-center justify-center cursor-pointer text-center"
+              id="crop-frame"
+              class="relative w-full max-w-[260px] rounded-xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 shadow-md checkerboard cursor-grab active:cursor-grabbing select-none touch-none"
+              style="aspect-ratio: 3 / 4;"
             >
-              <input type="file" id="image-upload" accept="image/jpeg, image/png, image/webp" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" />
-              <div class="w-12 h-12 rounded-2xl bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                <i class="fa-solid fa-camera-retro text-lg"></i>
+              <canvas id="crop-canvas" class="w-full h-full block"></canvas>
+
+              <!-- Garis Bantu Kaidah Pas Foto (Centerline + Atas Kepala + Batas Bahu) -->
+              <div class="pointer-events-none absolute inset-0">
+                <!-- Garis tengah vertikal -->
+                <div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 border-l border-dashed border-white/80"></div>
+                <!-- Garis batas atas kepala (8%) -->
+                <div class="absolute left-0 right-0 top-[8%] border-t border-dashed border-white/80"></div>
+                <!-- Garis batas bawah bahu/dada (76%) -->
+                <div class="absolute left-0 right-0 top-[76%] border-t border-dashed border-white/80"></div>
               </div>
-              <h3 id="upload-title-text" class="text-sm font-bold text-slate-900 dark:text-white mb-0.5">Pilih Foto Pas Foto Anda</h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Format JPG, PNG, WebP (Klik atau seret foto ke sini)</p>
             </div>
 
-            <!-- Panel Edit Background (Aktif setelah unggah foto) -->
-            <div id="bg-editor-card" class="opacity-50 pointer-events-none transition-opacity duration-300 space-y-4">
-              <div class="flex items-center justify-between">
-                <h4 class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                  <span>Pilih Warna Background</span>
-                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-mirai-50 dark:bg-mirai-500/20 text-mirai-600 dark:text-mirai-200">AI Otomatis</span>
-                </h4>
-              </div>
+            <!-- Tombol Atur Posisi Otomatis -->
+            <button
+              type="button"
+              onclick="autoCenterFace()"
+              class="mt-3.5 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 hover:border-mirai-400 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors shadow-sm"
+            >
+              <i class="fa-solid fa-expand text-mirai-500 text-[11px]"></i>
+              <span>Atur Posisi Otomatis</span>
+            </button>
 
-              <div class="grid grid-cols-5 gap-2">
-                <!-- Tanpa Ganti (Asli) -->
-                <label class="bg-swatch-card relative flex flex-col items-center justify-center p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer transition-all bg-white dark:bg-canvas-dark hover:border-mirai-300">
-                  <input type="radio" name="bgColorOption" value="original" class="hidden" checked onchange="handleBackgroundColorChange()" />
-                  <div class="w-6 h-6 rounded-full border border-slate-300 dark:border-slate-600 flex items-center justify-center mb-1.5 bg-gradient-to-tr from-slate-200 via-white to-slate-300 dark:from-slate-700 dark:to-slate-500 text-slate-600 dark:text-slate-200 text-[10px]">
-                    <i class="fa-solid fa-image"></i>
-                  </div>
-                  <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 leading-none">Asli</span>
-                </label>
+            <p id="auto-pos-hint" class="mt-2.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 text-center max-w-[270px] leading-snug">
+              <i class="fa-solid fa-check mr-1"></i>Geser gambar untuk mengatur posisi wajah, atau gunakan slider di bawah.
+            </p>
 
-                <!-- Merah Pas Foto (#db1514) -->
-                <label class="bg-swatch-card relative flex flex-col items-center justify-center p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer transition-all bg-white dark:bg-canvas-dark hover:border-mirai-300">
-                  <input type="radio" name="bgColorOption" value="#db1514" class="hidden" onchange="handleBackgroundColorChange()" />
-                  <div class="w-6 h-6 rounded-full bg-[#db1514] border border-red-700 shadow-sm mb-1.5"></div>
-                  <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 leading-none">Merah</span>
-                </label>
-
-                <!-- Biru Pas Foto (#0054a6) -->
-                <label class="bg-swatch-card relative flex flex-col items-center justify-center p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer transition-all bg-white dark:bg-canvas-dark hover:border-mirai-300">
-                  <input type="radio" name="bgColorOption" value="#0054a6" class="hidden" onchange="handleBackgroundColorChange()" />
-                  <div class="w-6 h-6 rounded-full bg-[#0054a6] border border-blue-800 shadow-sm mb-1.5"></div>
-                  <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 leading-none">Biru</span>
-                </label>
-
-                <!-- Putih (#ffffff) -->
-                <label class="bg-swatch-card relative flex flex-col items-center justify-center p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer transition-all bg-white dark:bg-canvas-dark hover:border-mirai-300">
-                  <input type="radio" name="bgColorOption" value="#ffffff" class="hidden" onchange="handleBackgroundColorChange()" />
-                  <div class="w-6 h-6 rounded-full bg-white border-2 border-slate-300 shadow-sm mb-1.5"></div>
-                  <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 leading-none">Putih</span>
-                </label>
-
-                <!-- Custom Color Picker -->
-                <label class="bg-swatch-card relative flex flex-col items-center justify-center p-2.5 border border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer transition-all bg-white dark:bg-canvas-dark hover:border-mirai-300" title="Pilih Warna Bebas">
-                  <input type="radio" name="bgColorOption" value="custom" class="hidden" onchange="handleBackgroundColorChange()" />
-                  <div class="relative w-6 h-6 rounded-full overflow-hidden border border-slate-300 dark:border-slate-600 shadow-sm mb-1.5 flex items-center justify-center">
-                    <input type="color" id="custom-bg-picker" value="#0090d4" class="absolute -inset-2 w-10 h-10 cursor-pointer border-0 p-0" onchange="selectCustomBgPicker()" oninput="selectCustomBgPicker()" />
-                  </div>
-                  <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 leading-none">Custom</span>
-                </label>
-              </div>
-
-              <!-- Indikator Loading AI -->
-              <div id="ai-bg-loading" class="hidden bg-mirai-50 dark:bg-mirai-500/15 border border-mirai-200 dark:border-mirai-500/30 rounded-xl p-3.5 flex items-center gap-3">
-                <i class="fa-solid fa-wand-magic-sparkles fa-spin text-mirai-600 dark:text-mirai-200 text-base shrink-0"></i>
-                <div class="flex-1 text-left">
-                  <p id="ai-bg-status-title" class="text-xs font-bold text-slate-900 dark:text-white">Memproses penggantian warna background...</p>
-                  <p id="ai-bg-status-sub" class="text-[11px] text-slate-600 dark:text-slate-300">Otomatis merapikan tepi rambut &amp; baju dalam kualitas HD.</p>
-                </div>
-              </div>
-
+            <!-- Slider Perbesar (Zoom) & Atur Ulang -->
+            <div class="w-full max-w-[270px] mt-3 flex items-center gap-2.5">
+              <span class="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">Perbesar</span>
+              <input
+                id="zoom-slider"
+                type="range"
+                min="1"
+                max="3"
+                step="0.02"
+                value="1"
+                oninput="handleZoomChange(this.value)"
+                class="flex-1 accent-mirai-500 cursor-pointer"
+              />
               <button
                 type="button"
-                onclick="switchWorkflowStep(2)"
-                class="w-full h-11 bg-mirai-500 hover:bg-mirai-600 text-white font-semibold px-5 rounded-xl transition-colors shadow-sm shadow-mirai-500/20 flex items-center justify-center gap-2 text-sm"
+                onclick="resetCropPosition()"
+                class="text-xs font-semibold text-slate-500 hover:text-mirai-600 dark:text-slate-400 dark:hover:text-mirai-200 shrink-0 transition-colors"
               >
-                <span>Lanjut Pilih Ukuran &amp; Layout A4</span>
-                <i class="fa-solid fa-arrow-right text-xs"></i>
+                Atur ulang
               </button>
             </div>
-          </div>
 
-          <!-- ==================== TAHAP 2: PILIH UKURAN & LAYOUT A4 ==================== -->
-          <div id="step-2-panel" class="hidden space-y-5">
-            <div>
-              <h2 class="text-sm font-bold text-slate-900 dark:text-white mb-0.5">2. Ukuran &amp; Layout Cetak A4</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Pilih satu ukuran penuh atau campur beberapa ukuran sekaligus.</p>
-            </div>
-
-            <!-- Pilihan Ukuran & Layout -->
-            <div class="space-y-2.5">
-              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Pilih Ukuran &amp; Layout</label>
-              <div class="grid grid-cols-1 gap-2.5">
-                <label class="radio-card relative flex items-center p-3.5 border rounded-xl cursor-pointer transition-all">
-                  <input type="radio" name="layoutSize" value="2x3" class="hidden" onchange="toggleCustomControls()" />
-                  <div class="custom-radio-dot w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-600 mr-3.5 transition-colors shrink-0"></div>
-                  <div class="flex-1 min-w-0">
-                    <h4 class="text-sm font-bold text-slate-900 dark:text-white">Ukuran 2 × 3 cm</h4>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">64 Lembar • Susunan Portrait (8×8) • Spasi 4mm</p>
-                  </div>
-                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">8×8</span>
-                </label>
-
-                <label class="radio-card relative flex items-center p-3.5 border rounded-xl cursor-pointer transition-all">
-                  <input type="radio" name="layoutSize" value="3x4" class="hidden" checked onchange="toggleCustomControls()" />
-                  <div class="custom-radio-dot w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-600 mr-3.5 transition-colors shrink-0"></div>
-                  <div class="flex-1 min-w-0">
-                    <h4 class="text-sm font-bold text-slate-900 dark:text-white">Ukuran 3 × 4 cm</h4>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">30 Lembar • Susunan Portrait (5×6) • Spasi 4mm</p>
-                  </div>
-                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-mirai-50 dark:bg-mirai-500/20 text-mirai-600 dark:text-mirai-200">Populer</span>
-                </label>
-
-                <label class="radio-card relative flex items-center p-3.5 border rounded-xl cursor-pointer transition-all">
-                  <input type="radio" name="layoutSize" value="4x6" class="hidden" onchange="toggleCustomControls()" />
-                  <div class="custom-radio-dot w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-600 mr-3.5 transition-colors shrink-0"></div>
-                  <div class="flex-1 min-w-0">
-                    <h4 class="text-sm font-bold text-slate-900 dark:text-white">Ukuran 4 × 6 cm</h4>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">16 Lembar • Susunan Portrait (4×4) • Spasi 4mm</p>
-                  </div>
-                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">4×4</span>
-                </label>
-
-                <label class="radio-card relative flex items-center p-3.5 border rounded-xl cursor-pointer transition-all">
-                  <input type="radio" name="layoutSize" value="custom" class="hidden" onchange="toggleCustomControls()" />
-                  <div class="custom-radio-dot w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-600 mr-3.5 transition-colors shrink-0"></div>
-                  <div class="flex-1 min-w-0">
-                    <h4 class="text-sm font-bold text-mirai-600 dark:text-mirai-200">Mix / Campur Ukuran</h4>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Atur sendiri jumlah 2×3, 3×4, dan 4×6 dalam 1 lembar A4</p>
-                  </div>
-                  <i class="fa-solid fa-layer-group text-mirai-500/70 text-sm"></i>
-                </label>
-              </div>
-            </div>
-
-            <!-- Kontrol Kuantitas Mix / Campur -->
-            <div id="custom-controls" class="hidden p-4 rounded-xl bg-mirai-50/50 dark:bg-mirai-500/10 border border-mirai-200/70 dark:border-mirai-500/30 space-y-3">
-              <h4 class="text-xs font-bold text-mirai-700 dark:text-mirai-200 flex items-center gap-1.5">
-                <i class="fa-solid fa-sliders"></i>
-                <span>Atur Kuantitas Foto</span>
-              </h4>
-              <div class="space-y-2.5">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Ukuran 4×6 cm</span>
-                  <input type="number" id="qty-4x6" value="4" min="0" max="20" class="w-20 h-9 px-2.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark rounded-lg text-center text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-mirai-500/30 focus:border-mirai-500" onchange="processImage()" onkeyup="processImage()" />
-                </div>
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Ukuran 3×4 cm</span>
-                  <input type="number" id="qty-3x4" value="4" min="0" max="40" class="w-20 h-9 px-2.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark rounded-lg text-center text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-mirai-500/30 focus:border-mirai-500" onchange="processImage()" onkeyup="processImage()" />
-                </div>
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Ukuran 2×3 cm</span>
-                  <input type="number" id="qty-2x3" value="4" min="0" max="64" class="w-20 h-9 px-2.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark rounded-lg text-center text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-mirai-500/30 focus:border-mirai-500" onchange="processImage()" onkeyup="processImage()" />
-                </div>
-              </div>
-              <div id="custom-warning" class="hidden bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 px-3 py-2 rounded-lg text-[11px] font-semibold flex items-start gap-2">
-                <i class="fa-solid fa-triangle-exclamation mt-0.5 shrink-0"></i>
-                <p>Kapasitas kertas A4 penuh! Sebagian foto terpotong. Kurangi jumlah kuantitas.</p>
-              </div>
-            </div>
-
-            <!-- Mode Warna Cetak -->
-            <div class="space-y-2">
-              <h4 class="text-xs font-semibold text-slate-600 dark:text-slate-300">Pilih Mode Warna Cetak</h4>
-              <div class="grid grid-cols-3 gap-2">
-                <label class="radio-card relative flex items-center p-2.5 border rounded-xl cursor-pointer transition-colors">
-                  <input type="radio" name="colorMode" value="color" class="hidden" checked onchange="processImage()" />
-                  <div class="custom-radio-dot w-3.5 h-3.5 rounded-full border-2 border-slate-300 dark:border-slate-600 mr-2 transition-colors shrink-0"></div>
-                  <span class="font-semibold text-xs text-slate-800 dark:text-slate-100 leading-tight">Full Color</span>
-                </label>
-                <label class="radio-card relative flex items-center p-2.5 border rounded-xl cursor-pointer transition-colors">
-                  <input type="radio" name="colorMode" value="bw" class="hidden" onchange="processImage()" />
-                  <div class="custom-radio-dot w-3.5 h-3.5 rounded-full border-2 border-slate-300 dark:border-slate-600 mr-2 transition-colors shrink-0"></div>
-                  <span class="font-semibold text-xs text-slate-800 dark:text-slate-100 leading-tight">Hitam Putih</span>
-                </label>
-                <label class="radio-card relative flex items-center p-2.5 border rounded-xl cursor-pointer transition-colors">
-                  <input type="radio" name="colorMode" value="half" class="hidden" onchange="processImage()" />
-                  <div class="custom-radio-dot w-3.5 h-3.5 rounded-full border-2 border-slate-300 dark:border-slate-600 mr-2 transition-colors shrink-0"></div>
-                  <span class="font-semibold text-xs text-slate-800 dark:text-slate-100 leading-tight">½ Warna ½ BW</span>
-                </label>
-              </div>
-            </div>
-
-            <!-- Tombol Kembali ke Tahap 1 -->
             <button
               type="button"
-              onclick="switchWorkflowStep(1)"
-              class="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-canvas-dark hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center justify-center gap-2 transition-colors"
+              onclick="clearImage()"
+              class="mt-3 text-xs font-semibold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 transition-colors"
             >
-              <i class="fa-solid fa-arrow-left text-[11px]"></i>
-              <span>Kembali Edit Background</span>
+              Ganti / hapus foto
             </button>
           </div>
         </div>
 
-        <!-- =====================================================
-             KOLOM KANAN: PREVIEW (SATUAN DI TAHAP 1, A4 DI TAHAP 2)
-             ===================================================== -->
-        <div class="lg:col-span-6 p-4 sm:p-6 md:p-7 bg-slate-50/50 dark:bg-canvas-dark/40 flex flex-col items-center justify-center min-h-[420px]">
+        <!-- KANAN: PENGATURAN UKURAN, DPI, WARNA LATAR, BATAS KB (7 cols) -->
+        <div class="lg:col-span-7 p-5 sm:p-7 flex flex-col justify-between gap-5">
+          <div class="space-y-5">
 
-          <!-- Empty State -->
-          <div id="preview-empty" class="text-center max-w-xs py-10">
-            <div class="w-14 h-14 mx-auto mb-3.5 rounded-2xl bg-white dark:bg-surface-dark border border-slate-200/80 dark:border-slate-800 text-slate-400 dark:text-slate-500 flex items-center justify-center shadow-sm">
-              <i class="fa-regular fa-image text-2xl"></i>
-            </div>
-            <p class="text-sm font-bold text-slate-800 dark:text-slate-200 mb-1">Pratinjau Pas Foto</p>
-            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Unggah foto di sebelah kiri untuk mulai mengganti warna background &amp; menyusun layout A4.</p>
-          </div>
+            <!-- Row 1: Ukuran Pas Foto & Resolusi Cetak (DPI) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="single-size-select" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Ukuran pas foto</label>
+                <select
+                  id="single-size-select"
+                  onchange="handleSingleSizeOrDpiChange()"
+                  class="w-full h-10 px-3 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-canvas-dark text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-mirai-500/30 focus:border-mirai-500 cursor-pointer"
+                >
+                  <option value="2x3">2 × 3 cm</option>
+                  <option value="3x4" selected>3 × 4 cm</option>
+                  <option value="4x6">4 × 6 cm</option>
+                </select>
+              </div>
 
-          <!-- PREVIEW TAHAP 1: FOTO SATUAN BESAR (HD) -->
-          <div id="preview-single-active" class="hidden w-full text-center">
-            <div class="flex items-center justify-center gap-2 mb-4">
-              <span id="single-preview-badge" class="inline-flex items-center gap-1.5 text-xs font-semibold text-mirai-600 dark:text-mirai-200 bg-mirai-50 dark:bg-mirai-500/15 py-1 px-3 rounded-full border border-mirai-200/70 dark:border-mirai-500/30">
-                <span class="w-1.5 h-1.5 rounded-full bg-mirai-500"></span>
-                Preview Pas Foto Satuan (HD)
-              </span>
-            </div>
-
-            <div class="relative inline-block mx-auto mb-5">
-              <button
-                type="button"
-                onclick="clearImage()"
-                class="absolute -top-3 -right-3 w-8 h-8 bg-rose-500 hover:bg-rose-600 text-white rounded-full shadow-md flex items-center justify-center z-20 transition-transform hover:scale-105 border-2 border-white dark:border-surface-dark"
-                title="Hapus Foto"
-              >
-                <i class="fa-solid fa-xmark text-sm"></i>
-              </button>
-              <div class="relative rounded-2xl overflow-hidden shadow-md border-4 border-white dark:border-slate-700 bg-white inline-block">
-                <img id="single-photo-preview-img" src="" alt="Preview Pas Foto" class="w-auto h-auto max-w-[260px] max-h-[340px] object-contain block select-none" />
+              <div>
+                <label for="dpi-select" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Resolusi cetak (DPI)</label>
+                <select
+                  id="dpi-select"
+                  onchange="handleSingleSizeOrDpiChange()"
+                  class="w-full h-10 px-3 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-canvas-dark text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-mirai-500/30 focus:border-mirai-500 cursor-pointer"
+                >
+                  <option value="300" selected>300 DPI — standar instansi</option>
+                  <option value="600">600 DPI — cetak sangat tajam</option>
+                  <option value="200">200 DPI</option>
+                </select>
               </div>
             </div>
 
-            <p class="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto mb-4">
-              Pastikan warna background sudah sesuai. Unduh satuan atau lanjut susun ke kertas A4.
-            </p>
+            <!-- Info Bar Dimensi Piksel -->
+            <div class="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-canvas-dark border border-slate-200/70 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
+              Hasil akhir: <strong id="pixel-info-text" class="text-slate-900 dark:text-white">354 × 472 piksel</strong> pada <span id="dpi-info-text">300 DPI</span>, setara <span id="cm-info-text">3 × 4 cm</span> saat dicetak.
+            </div>
 
+            <!-- Warna Latar (Termasuk Hapus Latar / Transparan) -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">Warna latar</label>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-mirai-50 dark:bg-mirai-500/20 text-mirai-600 dark:text-mirai-200">AI Otomatis</span>
+              </div>
+
+              <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                <label class="bg-swatch-card flex items-center justify-center gap-1.5 h-10 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer bg-white dark:bg-canvas-dark text-xs font-semibold text-slate-700 dark:text-slate-200 transition-all">
+                  <input type="radio" name="bgColorOption" value="original" class="hidden" checked onchange="handleBackgroundColorChange()" />
+                  <span>Asli</span>
+                </label>
+
+                <label class="bg-swatch-card flex items-center justify-center gap-1.5 h-10 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer bg-white dark:bg-canvas-dark text-xs font-semibold text-slate-700 dark:text-slate-200 transition-all">
+                  <input type="radio" name="bgColorOption" value="#db1514" class="hidden" onchange="handleBackgroundColorChange()" />
+                  <span class="w-3.5 h-3.5 rounded bg-[#db1514] border border-red-700 shrink-0"></span>
+                  <span>Merah</span>
+                </label>
+
+                <label class="bg-swatch-card flex items-center justify-center gap-1.5 h-10 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer bg-white dark:bg-canvas-dark text-xs font-semibold text-slate-700 dark:text-slate-200 transition-all">
+                  <input type="radio" name="bgColorOption" value="#0054a6" class="hidden" onchange="handleBackgroundColorChange()" />
+                  <span class="w-3.5 h-3.5 rounded bg-[#0054a6] border border-blue-800 shrink-0"></span>
+                  <span>Biru</span>
+                </label>
+
+                <label class="bg-swatch-card flex items-center justify-center gap-1.5 h-10 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer bg-white dark:bg-canvas-dark text-xs font-semibold text-slate-700 dark:text-slate-200 transition-all">
+                  <input type="radio" name="bgColorOption" value="#ffffff" class="hidden" onchange="handleBackgroundColorChange()" />
+                  <span class="w-3.5 h-3.5 rounded bg-white border border-slate-300 shrink-0"></span>
+                  <span>Putih</span>
+                </label>
+
+                <label class="bg-swatch-card flex items-center justify-center gap-1.5 h-10 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer bg-white dark:bg-canvas-dark text-xs font-semibold text-slate-700 dark:text-slate-200 transition-all" title="Hapus latar jadi transparan (PNG)">
+                  <input type="radio" name="bgColorOption" value="transparent" class="hidden" onchange="handleBackgroundColorChange()" />
+                  <span class="w-3.5 h-3.5 rounded checkerboard border border-slate-300 dark:border-slate-600 shrink-0"></span>
+                  <span class="truncate">Hapus</span>
+                </label>
+
+                <label class="bg-swatch-card flex items-center justify-center gap-1.5 h-10 px-2.5 border border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer bg-white dark:bg-canvas-dark text-xs font-semibold text-slate-700 dark:text-slate-200 transition-all" title="Pilih warna bebas">
+                  <input type="radio" name="bgColorOption" value="custom" class="hidden" onchange="handleBackgroundColorChange()" />
+                  <div class="relative w-3.5 h-3.5 rounded overflow-hidden border border-slate-300 shrink-0">
+                    <input type="color" id="custom-bg-picker" value="#0090d4" class="absolute -inset-2 w-8 h-8 cursor-pointer border-0 p-0" onchange="selectCustomBgPicker()" oninput="selectCustomBgPicker()" />
+                  </div>
+                  <span>Custom</span>
+                </label>
+              </div>
+
+              <!-- Loading AI -->
+              <div id="ai-bg-loading" class="hidden mt-3 bg-mirai-50 dark:bg-mirai-500/15 border border-mirai-200 dark:border-mirai-500/30 rounded-xl p-3 flex items-center gap-3">
+                <i class="fa-solid fa-wand-magic-sparkles fa-spin text-mirai-600 dark:text-mirai-200 text-sm shrink-0"></i>
+                <div>
+                  <p class="text-xs font-bold text-slate-900 dark:text-white">Memproses latar belakang dengan AI...</p>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-300">Merapikan tepi rambut &amp; bahu dalam kualitas HD.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Batas Ukuran Berkas (KB, opsional) -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="max-kb-input" class="text-xs font-semibold text-slate-700 dark:text-slate-200">Batas ukuran berkas (KB, opsional)</label>
+                <span class="text-[11px] text-slate-400">Isi 0 untuk kualitas maksimal</span>
+              </div>
+              <input
+                id="max-kb-input"
+                type="number"
+                min="0"
+                step="10"
+                value="0"
+                placeholder="Contoh: 200"
+                class="w-full h-10 px-3.5 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-canvas-dark text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-mirai-500/30 focus:border-mirai-500"
+              />
+            </div>
+
+            <!-- Nama File Hasil (Satuan) -->
+            <div>
+              <label for="single-filename-input" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Nama file hasil</label>
+              <div class="flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-canvas-dark overflow-hidden focus-within:ring-2 focus-within:ring-mirai-500/30 focus-within:border-mirai-500">
+                <input
+                  id="single-filename-input"
+                  type="text"
+                  value="pas_foto"
+                  placeholder="Contoh: PasFoto_Budi_3x4"
+                  class="flex-1 h-10 px-3.5 text-sm bg-transparent text-slate-800 dark:text-slate-100 focus:outline-none"
+                />
+                <span id="single-ext-suffix" class="h-10 px-3 bg-slate-50 dark:bg-slate-800/80 border-l border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center">.jpg</span>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
             <button
               type="button"
               onclick="downloadSinglePhoto()"
-              class="w-full max-w-[300px] mx-auto h-11 bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 hover:border-mirai-500 hover:text-mirai-600 dark:hover:text-mirai-200 text-slate-800 dark:text-slate-100 font-semibold px-5 rounded-xl transition-colors shadow-sm flex items-center justify-center gap-2 text-xs sm:text-sm"
+              class="flex-1 h-11 px-5 rounded-xl bg-mirai-500 hover:bg-mirai-600 text-white text-sm font-semibold shadow-sm shadow-mirai-500/20 flex items-center justify-center gap-2 transition-colors"
             >
-              <i class="fa-solid fa-download text-mirai-500"></i>
-              <span>Download Pas Foto Satuan (HD)</span>
+              <i class="fa-solid fa-download"></i>
+              <span id="btn-download-single-label">Buat &amp; Unduh Pas Foto</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="switchWorkflowStep(2)"
+              class="h-11 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-canvas-dark hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors shrink-0"
+            >
+              <span>Susun ke A4</span>
+              <i class="fa-solid fa-arrow-right text-xs text-mirai-500"></i>
             </button>
           </div>
+        </div>
+      </div>
 
-          <!-- PREVIEW TAHAP 2: LAYOUT KERTAS A4 SIAP CETAK -->
-          <div id="preview-active" class="hidden w-full text-center">
-            <div class="flex items-center justify-center mb-3.5">
-              <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 py-1 px-3 rounded-full border border-emerald-200/80 dark:border-emerald-500/30">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                Layout A4 Siap Cetak (300 DPI)
-              </span>
+      <!-- =====================================================
+           TAHAP 2: LAYOUT CETAK A4 (300 DPI)
+           ===================================================== -->
+      <div id="step-2-panel" class="hidden grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 dark:divide-slate-800/80">
+        <!-- KIRI: PENGATURAN LAYOUT A4 -->
+        <div class="lg:col-span-5 p-5 sm:p-7 space-y-5">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 dark:text-white mb-0.5">Layout Kertas A4 (300 DPI)</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Otomatis memakai hasil crop &amp; warna latar dari Tahap 1.</p>
+          </div>
+
+          <div class="space-y-2">
+            <label class="radio-card relative flex items-center p-3 border rounded-xl cursor-pointer transition-all">
+              <input type="radio" name="layoutSize" value="2x3" class="hidden" onchange="toggleCustomControls()" />
+              <div class="custom-radio-dot w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-600 mr-3 shrink-0"></div>
+              <div class="flex-1"><h4 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Ukuran 2 × 3 cm</h4><p class="text-[11px] text-slate-500 dark:text-slate-400">64 Lembar (8×8)</p></div>
+            </label>
+
+            <label class="radio-card relative flex items-center p-3 border rounded-xl cursor-pointer transition-all">
+              <input type="radio" name="layoutSize" value="3x4" class="hidden" checked onchange="toggleCustomControls()" />
+              <div class="custom-radio-dot w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-600 mr-3 shrink-0"></div>
+              <div class="flex-1"><h4 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Ukuran 3 × 4 cm</h4><p class="text-[11px] text-slate-500 dark:text-slate-400">30 Lembar (5×6)</p></div>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-mirai-50 dark:bg-mirai-500/20 text-mirai-600 dark:text-mirai-200">Populer</span>
+            </label>
+
+            <label class="radio-card relative flex items-center p-3 border rounded-xl cursor-pointer transition-all">
+              <input type="radio" name="layoutSize" value="4x6" class="hidden" onchange="toggleCustomControls()" />
+              <div class="custom-radio-dot w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-600 mr-3 shrink-0"></div>
+              <div class="flex-1"><h4 class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Ukuran 4 × 6 cm</h4><p class="text-[11px] text-slate-500 dark:text-slate-400">16 Lembar (4×4)</p></div>
+            </label>
+
+            <label class="radio-card relative flex items-center p-3 border rounded-xl cursor-pointer transition-all">
+              <input type="radio" name="layoutSize" value="custom" class="hidden" onchange="toggleCustomControls()" />
+              <div class="custom-radio-dot w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-600 mr-3 shrink-0"></div>
+              <div class="flex-1"><h4 class="text-xs sm:text-sm font-bold text-mirai-600 dark:text-mirai-200">Mix / Campur Ukuran</h4><p class="text-[11px] text-slate-500 dark:text-slate-400">Atur sendiri jumlah tiap ukuran</p></div>
+            </label>
+          </div>
+
+          <!-- Mix Controls -->
+          <div id="custom-controls" class="hidden p-3.5 rounded-xl bg-mirai-50/50 dark:bg-mirai-500/10 border border-mirai-200/70 dark:border-mirai-500/30 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">4×6 cm</span>
+              <input type="number" id="qty-4x6" value="4" min="0" max="20" class="w-20 h-8 px-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark rounded-lg text-center text-xs font-bold" onchange="processImage()" onkeyup="processImage()" />
             </div>
-
-            <div class="relative w-full max-w-[440px] mx-auto mb-5">
-              <button
-                type="button"
-                onclick="clearImage()"
-                class="absolute -top-3 -right-3 w-8 h-8 bg-rose-500 hover:bg-rose-600 text-white rounded-full shadow-md flex items-center justify-center z-10 transition-transform hover:scale-105 border-2 border-white dark:border-surface-dark"
-                title="Hapus Foto"
-              >
-                <i class="fa-solid fa-xmark text-sm"></i>
-              </button>
-              <canvas id="preview-canvas" class="rounded-lg border border-slate-200 dark:border-slate-700 shadow-md"></canvas>
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">3×4 cm</span>
+              <input type="number" id="qty-3x4" value="4" min="0" max="40" class="w-20 h-8 px-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark rounded-lg text-center text-xs font-bold" onchange="processImage()" onkeyup="processImage()" />
             </div>
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">2×3 cm</span>
+              <input type="number" id="qty-2x3" value="4" min="0" max="64" class="w-20 h-8 px-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark rounded-lg text-center text-xs font-bold" onchange="processImage()" onkeyup="processImage()" />
+            </div>
+            <p id="custom-warning" class="hidden text-[11px] font-semibold text-rose-600 dark:text-rose-400">Kapasitas A4 penuh! Kurangi jumlah foto.</p>
+          </div>
 
-            <div class="flex flex-col sm:flex-row gap-2.5 max-w-[440px] mx-auto">
-              <button
-                id="btn-download"
-                type="button"
-                onclick="downloadA4()"
-                class="flex-1 h-11 bg-mirai-500 hover:bg-mirai-600 text-white font-semibold px-5 rounded-xl transition-colors shadow-sm shadow-mirai-500/20 flex items-center justify-center gap-2 text-sm"
-              >
-                <i class="fa-solid fa-file-pdf"></i>
-                <span>Download PDF A4 (Siap Print)</span>
-              </button>
-
-              <button
-                type="button"
-                onclick="downloadSinglePhoto()"
-                class="h-11 bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold px-4 rounded-xl transition-colors flex items-center justify-center gap-2 text-xs sm:text-sm shrink-0"
-                title="Unduh foto satuan"
-              >
-                <i class="fa-solid fa-image text-mirai-500"></i>
-                <span>JPG Satuan</span>
-              </button>
+          <!-- Mode Warna -->
+          <div class="space-y-2">
+            <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Mode warna cetak</label>
+            <div class="grid grid-cols-3 gap-2">
+              <label class="radio-card flex items-center p-2 border rounded-xl cursor-pointer">
+                <input type="radio" name="colorMode" value="color" class="hidden" checked onchange="processImage()" />
+                <div class="custom-radio-dot w-3 h-3 rounded-full border-2 border-slate-300 dark:border-slate-600 mr-1.5 shrink-0"></div>
+                <span class="text-[11px] font-semibold">Color</span>
+              </label>
+              <label class="radio-card flex items-center p-2 border rounded-xl cursor-pointer">
+                <input type="radio" name="colorMode" value="bw" class="hidden" onchange="processImage()" />
+                <div class="custom-radio-dot w-3 h-3 rounded-full border-2 border-slate-300 dark:border-slate-600 mr-1.5 shrink-0"></div>
+                <span class="text-[11px] font-semibold">BW</span>
+              </label>
+              <label class="radio-card flex items-center p-2 border rounded-xl cursor-pointer">
+                <input type="radio" name="colorMode" value="half" class="hidden" onchange="processImage()" />
+                <div class="custom-radio-dot w-3 h-3 rounded-full border-2 border-slate-300 dark:border-slate-600 mr-1.5 shrink-0"></div>
+                <span class="text-[11px] font-semibold">½ Color</span>
+              </label>
             </div>
           </div>
 
+          <button
+            type="button"
+            onclick="switchWorkflowStep(1)"
+            class="w-full h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-canvas-dark hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center justify-center gap-2"
+          >
+            <i class="fa-solid fa-arrow-left text-[11px]"></i>
+            <span>Kembali Edit Posisi &amp; Latar</span>
+          </button>
+        </div>
+
+        <!-- KANAN: PREVIEW A4 -->
+        <div class="lg:col-span-7 p-5 sm:p-7 bg-slate-50/50 dark:bg-canvas-dark/30 flex flex-col items-center justify-center gap-4">
+          <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 py-1 px-3 rounded-full border border-emerald-200/80 dark:border-emerald-500/30">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            Layout A4 Siap Cetak (300 DPI)
+          </span>
+
+          <canvas id="preview-canvas" class="rounded-lg border border-slate-200 dark:border-slate-700 shadow-md"></canvas>
+
+          <div class="w-full max-w-[440px]">
+            <label for="a4-filename-input" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Nama file PDF A4</label>
+            <div class="flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-canvas-dark overflow-hidden focus-within:ring-2 focus-within:ring-mirai-500/30 focus-within:border-mirai-500">
+              <input
+                id="a4-filename-input"
+                type="text"
+                value="Layout_PasFoto_A4"
+                placeholder="Contoh: Layout_PasFoto_Budi"
+                class="flex-1 h-10 px-3.5 text-sm bg-transparent text-slate-800 dark:text-slate-100 focus:outline-none"
+              />
+              <span class="h-10 px-3 bg-slate-50 dark:bg-slate-800/80 border-l border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center">.pdf</span>
+            </div>
+          </div>
+
+          <button
+            id="btn-download-a4"
+            type="button"
+            onclick="downloadA4()"
+            class="w-full max-w-[440px] h-11 bg-mirai-500 hover:bg-mirai-600 text-white font-semibold px-5 rounded-xl transition-colors shadow-sm shadow-mirai-500/20 flex items-center justify-center gap-2 text-sm"
+          >
+            <i class="fa-solid fa-file-pdf"></i>
+            <span>Download PDF A4 (Siap Print)</span>
+          </button>
         </div>
       </div>
+
     </section>
   </main>
 
-  <!-- Virtual Canvas untuk Render Resolusi 300 DPI (Asli dari generatorPhoto.html) -->
   <canvas id="virtual-canvas" class="hidden"></canvas>
 
-  <!-- TOAST NOTIFICATION (Soft Indigo Style) -->
-  <div id="app-toast" class="fixed bottom-5 right-5 z-[70] hidden pointer-events-none transition-all duration-300">
-    <div id="app-toast-box" class="flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-medium">
+  <!-- Toast Notification -->
+  <div id="app-toast" class="fixed bottom-5 right-5 z-[70] hidden pointer-events-none">
+    <div class="flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-medium">
       <span id="app-toast-dot" class="w-2 h-2 rounded-full bg-mirai-500 shrink-0"></span>
       <span id="app-toast-message">Pesan notifikasi</span>
     </div>
   </div>
 
-  <!-- =========================================================
-       ENGINE ASLI DARI generatorPhoto.html (AI MODNet + MediaPipe + Canvas A4 + jsPDF)
-       ========================================================= -->
   <script>
-    // Dark / Light Mode Toggle (Sinkron dengan halaman lain)
-    const themeToggleBtn = document.getElementById('themeToggle');
-    const htmlEl = document.documentElement;
-
+    // Dark / Light Mode
     if (localStorage.getItem('konversi_theme') === 'dark') {
-      htmlEl.classList.add('dark');
+      document.documentElement.classList.add('dark');
     }
-
-    themeToggleBtn.addEventListener('click', () => {
-      const isDark = htmlEl.classList.toggle('dark');
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
       localStorage.setItem('konversi_theme', isDark ? 'dark' : 'light');
     });
 
-    // Konstanta A4 300 DPI (Asli)
-    const DPI = 300;
-    const MM_TO_INCH = 25.4;
-    const A4_WIDTH_MM = 210;
-    const A4_HEIGHT_MM = 297;
-    const A4_PIXELS_W = Math.round((A4_WIDTH_MM / MM_TO_INCH) * DPI);
-    const A4_PIXELS_H = Math.round((A4_HEIGHT_MM / MM_TO_INCH) * DPI);
+    // Ukuran & DPI Constants
+    const SIZE_CM = {
+      '2x3': { w: 2, h: 3, label: '2 × 3 cm', ratio: 2 / 3 },
+      '3x4': { w: 3, h: 4, label: '3 × 4 cm', ratio: 3 / 4 },
+      '4x6': { w: 4, h: 6, label: '4 × 6 cm', ratio: 4 / 6 },
+    };
 
     const LAYOUT_CONFIG = {
       '2x3': { cols: 8, rows: 8, photoWidthMM: 20, photoHeightMM: 30, gapMM: 4, targetRatio: 2 / 3 },
       '3x4': { cols: 5, rows: 6, photoWidthMM: 30, photoHeightMM: 40, gapMM: 4, targetRatio: 3 / 4 },
-      '4x6': { cols: 4, rows: 4, photoWidthMM: 40, photoHeightMM: 60, gapMM: 4, targetRatio: 4 / 6 }
+      '4x6': { cols: 4, rows: 4, photoWidthMM: 40, photoHeightMM: 60, gapMM: 4, targetRatio: 4 / 6 },
     };
 
-    let originalUploadedImage = null;       // Foto asli yang diunggah user
-    let segmentedForegroundImage = null;    // Cache PNG transparan hasil AI otomatis
-    let currentImage = null;                // Foto aktif yang sudah dikunci untuk disusun ke A4
+    const DPI_A4 = 300;
+    const MM_TO_INCH = 25.4;
+    const A4_PIXELS_W = Math.round((210 / MM_TO_INCH) * DPI_A4);
+    const A4_PIXELS_H = Math.round((297 / MM_TO_INCH) * DPI_A4);
+
+    // App State
+    let originalUploadedImage = null;
+    let segmentedForegroundImage = null;
+    let currentImage = null;
     let isRemovingBg = false;
     let selfieSegmenterInstance = null;
-    let modnetModel = null;                 // Model AI Portrait Matting (Xenova/modnet)
-    let modnetProcessor = null;             // Processor AI Portrait Matting
-    let currentWorkflowStep = 1;            // 1 = Edit Foto & Background Satuan, 2 = Susun Ukuran A4
+    let modnetModel = null;
+    let modnetProcessor = null;
+    let currentWorkflowStep = 1;
 
-    const PHOTO_SESSION_KEY = 'STUDIO_PHOTO_STATE_V1';
-    let isRestoringPhotoSession = false;
-
-    const fileInput = document.getElementById('image-upload');
-    const dropZone = document.getElementById('drop-zone');
-    const previewEmpty = document.getElementById('preview-empty');
-    const previewActive = document.getElementById('preview-active');
-    const previewCanvas = document.getElementById('preview-canvas');
-    const vCanvas = document.getElementById('virtual-canvas');
-    const ctxPreview = previewCanvas.getContext('2d');
-    const ctxVirtual = vCanvas.getContext('2d');
+    // Crop Transform State (Drag & Zoom)
+    let cropZoom = 1;
+    let cropOffsetX = 0; // relatif -1..1
+    let cropOffsetY = 0; // relatif -1..1
+    let isDraggingCrop = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragStartOffsetX = 0;
+    let dragStartOffsetY = 0;
 
     // Toast Helper
     let toastTimeout = null;
     function showAppToast(message, type = 'info') {
       const toast = document.getElementById('app-toast');
       const dot = document.getElementById('app-toast-dot');
-      const msgEl = document.getElementById('app-toast-message');
-      if (!toast || !msgEl) return;
-
-      msgEl.textContent = message;
+      document.getElementById('app-toast-message').textContent = message;
       dot.className = type === 'error'
         ? 'w-2 h-2 rounded-full bg-rose-400 shrink-0'
         : 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
-
       toast.classList.remove('hidden');
       clearTimeout(toastTimeout);
-      toastTimeout = setTimeout(() => {
-        toast.classList.add('hidden');
-      }, 3400);
+      toastTimeout = setTimeout(() => toast.classList.add('hidden'), 3200);
     }
 
-    // Berpindah antara Tahap 1 (Edit Background Satuan) & Tahap 2 (Susun Layout A4)
+    // Update Info Piksel Sesuai Ukuran & DPI
+    function handleSingleSizeOrDpiChange() {
+      const sizeKey = document.getElementById('single-size-select').value;
+      const dpi = parseInt(document.getElementById('dpi-select').value, 10) || 300;
+      const spec = SIZE_CM[sizeKey];
+      const pxW = Math.round((spec.w / 2.54) * dpi);
+      const pxH = Math.round((spec.h / 2.54) * dpi);
+
+      document.getElementById('pixel-info-text').textContent = `${pxW} × ${pxH} piksel`;
+      document.getElementById('dpi-info-text').textContent = `${dpi} DPI`;
+      document.getElementById('cm-info-text').textContent = spec.label;
+
+      const cropFrame = document.getElementById('crop-frame');
+      cropFrame.style.aspectRatio = `${spec.w} / ${spec.h}`;
+
+      const bgVal = getSelectedBgColorValue();
+      const btnLabel = document.getElementById('btn-download-single-label');
+      btnLabel.textContent = bgVal === 'transparent' ? 'Unduh Pas Foto (PNG Transparan)' : 'Buat & Unduh Pas Foto';
+      document.getElementById('single-ext-suffix').textContent = bgVal === 'transparent' ? '.png' : '.jpg';
+
+      renderCropCanvas();
+    }
+
+    // Switch Stepper (1: Satuan, 2: Layout A4)
     function switchWorkflowStep(step) {
       if (step === 2 && !currentImage) {
-        showAppToast('Silakan unggah foto terlebih dahulu pada Tahap 1.', 'error');
+        showAppToast('Unggah foto terlebih dahulu di Tahap 1.', 'error');
         return;
       }
       currentWorkflowStep = step;
+      const p1 = document.getElementById('step-1-panel');
+      const p2 = document.getElementById('step-2-panel');
+      const t1 = document.getElementById('tab-step-1');
+      const t2 = document.getElementById('tab-step-2');
 
-      const step1Panel = document.getElementById('step-1-panel');
-      const step2Panel = document.getElementById('step-2-panel');
-      const tab1 = document.getElementById('tab-step-1');
-      const tab2 = document.getElementById('tab-step-2');
-      const previewSingle = document.getElementById('preview-single-active');
-
-      const activeTabCls = 'flex-1 py-2.5 px-3 rounded-lg font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 bg-mirai-500 text-white shadow-sm';
-      const idleTabCls = 'flex-1 py-2.5 px-3 rounded-lg font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200';
+      const activeCls = 'flex-1 sm:flex-initial py-2 px-3.5 rounded-lg font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 bg-mirai-500 text-white shadow-sm';
+      const idleCls = 'flex-1 sm:flex-initial py-2 px-3.5 rounded-lg font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200';
 
       if (step === 1) {
-        step1Panel.classList.remove('hidden');
-        step2Panel.classList.add('hidden');
-        tab1.className = activeTabCls;
-        tab2.className = idleTabCls;
-
-        if (!currentImage) {
-          previewEmpty.classList.remove('hidden');
-          previewSingle.classList.add('hidden');
-          previewActive.classList.add('hidden');
-        } else {
-          previewEmpty.classList.add('hidden');
-          previewSingle.classList.remove('hidden');
-          previewActive.classList.add('hidden');
-          updateSinglePreviewDisplay();
-        }
+        p1.classList.remove('hidden');
+        p1.classList.add('grid');
+        p2.classList.add('hidden');
+        p2.classList.remove('grid');
+        t1.className = activeCls;
+        t2.className = idleCls;
+        renderCropCanvas();
       } else {
-        step1Panel.classList.add('hidden');
-        step2Panel.classList.remove('hidden');
-        tab2.className = activeTabCls;
-        tab1.className = idleTabCls;
-
-        previewEmpty.classList.add('hidden');
-        previewSingle.classList.add('hidden');
-        previewActive.classList.remove('hidden');
-
+        p1.classList.add('hidden');
+        p1.classList.remove('grid');
+        p2.classList.remove('hidden');
+        p2.classList.add('grid');
+        t2.className = activeCls;
+        t1.className = idleCls;
         processImage();
       }
     }
 
-    function updateSinglePreviewDisplay() {
-      const singleImgEl = document.getElementById('single-photo-preview-img');
-      const bgEditorCard = document.getElementById('bg-editor-card');
-      const uploadTitle = document.getElementById('upload-title-text');
+    // Render Interactive Crop Canvas
+    function renderCropCanvas() {
+      const canvas = document.getElementById('crop-canvas');
+      if (!canvas || !currentImage) return;
+      const sizeKey = document.getElementById('single-size-select').value;
+      const ratio = SIZE_CM[sizeKey].ratio;
 
-      if (currentImage && singleImgEl) {
-        singleImgEl.src = currentImage.src;
-        if (bgEditorCard) bgEditorCard.classList.remove('opacity-50', 'pointer-events-none');
-        if (uploadTitle) uploadTitle.textContent = 'Ganti Foto Lain';
+      const outW = 520;
+      const outH = Math.round(outW / ratio);
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, outW, outH);
+
+      const bgVal = getSelectedBgColorValue();
+      if (bgVal !== 'transparent' && bgVal !== 'original') {
+        ctx.fillStyle = bgVal;
+        ctx.fillRect(0, 0, outW, outH);
       }
+
+      // Hitung ukuran cover + zoom
+      const imgRatio = currentImage.width / currentImage.height;
+      let drawW, drawH;
+      if (imgRatio > ratio) {
+        drawH = outH * cropZoom;
+        drawW = drawH * imgRatio;
+      } else {
+        drawW = outW * cropZoom;
+        drawH = drawW / imgRatio;
+      }
+
+      const maxPanX = Math.max(0, (drawW - outW) / 2);
+      const maxPanY = Math.max(0, (drawH - outH) / 2);
+      const x = (outW - drawW) / 2 + cropOffsetX * maxPanX;
+      const y = (outH - drawH) / 2 + cropOffsetY * maxPanY;
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(currentImage, x, y, drawW, drawH);
     }
 
+    // Build Canvas Output pada DPI Asli sesuai Crop & Zoom User
+    function renderCroppedImageToCanvas(targetW, targetH, bgVal) {
+      const c = document.createElement('canvas');
+      c.width = targetW;
+      c.height = targetH;
+      const ctx = c.getContext('2d');
+      if (bgVal !== 'transparent') {
+        ctx.fillStyle = bgVal === 'original' ? '#ffffff' : bgVal;
+        ctx.fillRect(0, 0, targetW, targetH);
+      }
+      const ratio = targetW / targetH;
+      const imgRatio = currentImage.width / currentImage.height;
+      let drawW, drawH;
+      if (imgRatio > ratio) {
+        drawH = targetH * cropZoom;
+        drawW = drawH * imgRatio;
+      } else {
+        drawW = targetW * cropZoom;
+        drawH = drawW / imgRatio;
+      }
+      const maxPanX = Math.max(0, (drawW - targetW) / 2);
+      const maxPanY = Math.max(0, (drawH - targetH) / 2);
+      const x = (targetW - drawW) / 2 + cropOffsetX * maxPanX;
+      const y = (targetH - drawH) / 2 + cropOffsetY * maxPanY;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(currentImage, x, y, drawW, drawH);
+      return c;
+    }
+
+    // Drag Events (Mouse & Touch)
+    const cropFrame = document.getElementById('crop-frame');
+    const getPtr = (e) => ({
+      x: e.touches ? e.touches[0].clientX : e.clientX,
+      y: e.touches ? e.touches[0].clientY : e.clientY,
+    });
+
+    cropFrame.addEventListener('mousedown', (e) => {
+      if (!currentImage) return;
+      isDraggingCrop = true;
+      const p = getPtr(e);
+      dragStartX = p.x;
+      dragStartY = p.y;
+      dragStartOffsetX = cropOffsetX;
+      dragStartOffsetY = cropOffsetY;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!isDraggingCrop) return;
+      const p = getPtr(e);
+      const dx = (p.x - dragStartX) / 90;
+      const dy = (p.y - dragStartY) / 110;
+      cropOffsetX = Math.max(-1, Math.min(1, dragStartOffsetX + dx));
+      cropOffsetY = Math.max(-1, Math.min(1, dragStartOffsetY + dy));
+      renderCropCanvas();
+    });
+    window.addEventListener('mouseup', () => { isDraggingCrop = false; });
+
+    cropFrame.addEventListener('touchstart', (e) => {
+      if (!currentImage) return;
+      isDraggingCrop = true;
+      const p = getPtr(e);
+      dragStartX = p.x;
+      dragStartY = p.y;
+      dragStartOffsetX = cropOffsetX;
+      dragStartOffsetY = cropOffsetY;
+    }, { passive: true });
+    cropFrame.addEventListener('touchmove', (e) => {
+      if (!isDraggingCrop) return;
+      e.preventDefault();
+      const p = getPtr(e);
+      const dx = (p.x - dragStartX) / 90;
+      const dy = (p.y - dragStartY) / 110;
+      cropOffsetX = Math.max(-1, Math.min(1, dragStartOffsetX + dx));
+      cropOffsetY = Math.max(-1, Math.min(1, dragStartOffsetY + dy));
+      renderCropCanvas();
+    }, { passive: false });
+    cropFrame.addEventListener('touchend', () => { isDraggingCrop = false; });
+
+    function handleZoomChange(val) {
+      cropZoom = parseFloat(val) || 1;
+      renderCropCanvas();
+    }
+
+    function resetCropPosition() {
+      cropZoom = 1;
+      cropOffsetX = 0;
+      cropOffsetY = 0;
+      document.getElementById('zoom-slider').value = '1';
+      renderCropCanvas();
+      showAppToast('Posisi & zoom direset ke awal.');
+    }
+
+    function autoCenterFace() {
+      cropZoom = 1.12;
+      cropOffsetX = 0;
+      cropOffsetY = 0.25;
+      document.getElementById('zoom-slider').value = '1.12';
+      renderCropCanvas();
+      showAppToast('Posisi wajah disesuaikan otomatis sesuai kaidah pas foto.');
+    }
+
+    // Background Selection
     function getSelectedBgColorValue() {
       const checked = document.querySelector('input[name="bgColorOption"]:checked');
       if (!checked) return 'original';
@@ -653,758 +853,403 @@
       handleBackgroundColorChange();
     }
 
-    // Deteksi otomatis warna background lama dari sudut-sudut foto
-    function estimateOriginalBackgroundColor(imgData, width, height) {
-      const data = imgData.data;
-      const samples = [];
-      const patch = Math.max(4, Math.floor(Math.min(width, height) * 0.04));
-
-      const sampleRect = (startX, startY) => {
-        let rSum = 0, gSum = 0, bSum = 0, count = 0;
-        for (let y = startY; y < startY + patch && y < height; y++) {
-          for (let x = startX; x < startX + patch && x < width; x++) {
-            const idx = (y * width + x) * 4;
-            rSum += data[idx];
-            gSum += data[idx + 1];
-            bSum += data[idx + 2];
-            count++;
-          }
-        }
-        if (count > 0) {
-          samples.push({ r: rSum / count, g: gSum / count, b: bSum / count });
-        }
-      };
-
-      sampleRect(2, 2);
-      sampleRect(width - patch - 2, 2);
-      sampleRect(Math.floor(width / 2 - patch / 2), 2);
-      sampleRect(2, Math.floor(height * 0.35));
-      sampleRect(width - patch - 2, Math.floor(height * 0.35));
-
-      let bestCluster = [];
-      for (let i = 0; i < samples.length; i++) {
-        const cluster = [samples[i]];
-        for (let j = 0; j < samples.length; j++) {
-          if (i === j) continue;
-          const dist = Math.hypot(
-            samples[i].r - samples[j].r,
-            samples[i].g - samples[j].g,
-            samples[i].b - samples[j].b
-          );
-          if (dist < 42) cluster.push(samples[j]);
-        }
-        if (cluster.length > bestCluster.length) bestCluster = cluster;
-      }
-
-      if (bestCluster.length >= 2) {
-        const avg = bestCluster.reduce((acc, c) => ({ r: acc.r + c.r, g: acc.g + c.g, b: acc.b + c.b }), { r: 0, g: 0, b: 0 });
-        return {
-          r: Math.round(avg.r / bestCluster.length),
-          g: Math.round(avg.g / bestCluster.length),
-          b: Math.round(avg.b / bestCluster.length),
-          isUniformStudioBg: true
-        };
-      }
-
-      return {
-        r: Math.round((samples[0].r + samples[1].r) / 2),
-        g: Math.round((samples[0].g + samples[1].g) / 2),
-        b: Math.round((samples[0].b + samples[1].b) / 2),
-        isUniformStudioBg: false
-      };
-    }
-
-    // Pembersihan tepi pas foto yang aman (dari generatorPhoto.html asli)
-    function buildCleanForegroundFromMask(srcCanvas, alphaFloat, bgInfo) {
-      return new Promise((resolve) => {
-        const w = srcCanvas.width;
-        const h = srcCanvas.height;
-        const srcCtx = srcCanvas.getContext('2d');
-        const srcData = srcCtx.getImageData(0, 0, w, h).data;
-
-        const outCanvas = document.createElement('canvas');
-        outCanvas.width = w;
-        outCanvas.height = h;
-        const outCtx = outCanvas.getContext('2d');
-        const outImgData = outCtx.createImageData(w, h);
-        const outPixels = outImgData.data;
-
-        const total = w * h;
-        const refinedAlpha = new Float32Array(alphaFloat);
-
-        for (let i = 0; i < total; i++) {
-          if (refinedAlpha[i] > 0.72) {
-            refinedAlpha[i] = 1.0;
-          } else if (refinedAlpha[i] < 0.12) {
-            refinedAlpha[i] = 0.0;
-          }
-        }
-
-        if (bgInfo.isUniformStudioBg) {
-          const visited = new Uint8Array(total);
-          const distFromOutside = new Uint8Array(total);
-          distFromOutside.fill(255);
-          const queue = new Int32Array(total);
-          let head = 0, tail = 0;
-
-          for (let i = 0; i < total; i++) {
-            if (refinedAlpha[i] === 0) {
-              visited[i] = 1;
-              distFromOutside[i] = 0;
-              queue[tail++] = i;
-            }
-          }
-
-          const maxEdgeTrimPx = 6;
-          const strictColorTol = 38;
-
-          while (head < tail) {
-            const curr = queue[head++];
-            const d = distFromOutside[curr];
-            if (d >= maxEdgeTrimPx) continue;
-
-            const cx = curr % w;
-            const cy = (curr - cx) / w;
-            const neighbors = [];
-            if (cx > 0) neighbors.push(curr - 1);
-            if (cx < w - 1) neighbors.push(curr + 1);
-            if (cy > 0) neighbors.push(curr - w);
-            if (cy < h - 1) neighbors.push(curr + w);
-
-            for (let nIdx of neighbors) {
-              if (visited[nIdx]) continue;
-              const pIdx = nIdx * 4;
-              const r = srcData[pIdx];
-              const g = srcData[pIdx + 1];
-              const b = srcData[pIdx + 2];
-
-              const colorDist = Math.hypot(r - bgInfo.r, g - bgInfo.g, b - bgInfo.b);
-
-              if (colorDist <= strictColorTol) {
-                visited[nIdx] = 1;
-                distFromOutside[nIdx] = d + 1;
-                refinedAlpha[nIdx] = 0.0;
-                queue[tail++] = nIdx;
-              } else if (colorDist <= strictColorTol * 1.45 && d <= 2) {
-                const factor = (colorDist - strictColorTol) / (strictColorTol * 0.45);
-                refinedAlpha[nIdx] = Math.min(refinedAlpha[nIdx], Math.max(0.15, factor));
-              }
-            }
-          }
-        }
-
-        const smoothedAlpha = new Float32Array(total);
-        for (let y = 0; y < h; y++) {
-          for (let x = 0; x < w; x++) {
-            const idx = y * w + x;
-            const c = refinedAlpha[idx];
-            if (x === 0 || x === w - 1 || y === 0 || y === h - 1 || c === 0 || c === 1) {
-              smoothedAlpha[idx] = c;
-            } else {
-              const sum =
-                refinedAlpha[idx - w - 1] + refinedAlpha[idx - w] * 2 + refinedAlpha[idx - w + 1] +
-                refinedAlpha[idx - 1] * 2 + c * 4 + refinedAlpha[idx + 1] * 2 +
-                refinedAlpha[idx + w - 1] + refinedAlpha[idx + w] * 2 + refinedAlpha[idx + w + 1];
-              smoothedAlpha[idx] = sum / 16.0;
-            }
-          }
-        }
-
-        for (let i = 0; i < total; i++) {
-          const pIdx = i * 4;
-          let r = srcData[pIdx];
-          let g = srcData[pIdx + 1];
-          let b = srcData[pIdx + 2];
-          const alpha = smoothedAlpha[i];
-
-          if (alpha <= 0.03) {
-            outPixels[pIdx + 3] = 0;
-            continue;
-          }
-
-          if (alpha < 0.75 && bgInfo.isUniformStudioBg) {
-            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-            const blend = (0.75 - alpha) * 0.65;
-            r = Math.round(r * (1 - blend) + lum * blend);
-            g = Math.round(g * (1 - blend) + lum * blend);
-            b = Math.round(b * (1 - blend) + lum * blend);
-          }
-
-          outPixels[pIdx] = r;
-          outPixels[pIdx + 1] = g;
-          outPixels[pIdx + 2] = b;
-          outPixels[pIdx + 3] = Math.round(Math.min(1, alpha) * 255);
-        }
-
-        outCtx.putImageData(outImgData, 0, 0);
-
-        const fgImg = new Image();
-        fgImg.onload = () => resolve(fgImg);
-        fgImg.src = outCanvas.toDataURL('image/png');
-      });
-    }
-
-    // Gabungkan foreground transparan dengan warna solid pilihan
-    function compositeWithSolidBackground(fgImg, hexColor) {
-      return new Promise((resolve) => {
-        const tempCanvas = document.createElement('canvas');
-        tempCanvas.width = fgImg.width;
-        tempCanvas.height = fgImg.height;
-        const tCtx = tempCanvas.getContext('2d');
-
-        tCtx.fillStyle = hexColor;
-        tCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
-        tCtx.drawImage(fgImg, 0, 0);
-
-        const finalImg = new Image();
-        finalImg.onload = () => resolve(finalImg);
-        finalImg.src = tempCanvas.toDataURL('image/png');
-      });
-    }
-
-    // Eksekusi AI Segmentasi Otomatis (Prioritas: Xenova/modnet -> Fallback: MediaPipe SelfieSegmentation)
-    async function computeAutomaticForeground(sourceImg) {
-      const maxDim = 1024;
-      let w = sourceImg.width;
-      let h = sourceImg.height;
-      if (w > maxDim || h > maxDim) {
-        if (w > h) {
-          h = Math.round((h * maxDim) / w);
-          w = maxDim;
-        } else {
-          w = Math.round((w * maxDim) / h);
-          h = maxDim;
-        }
-      }
-
-      const inputCanvas = document.createElement('canvas');
-      inputCanvas.width = w;
-      inputCanvas.height = h;
-      const inCtx = inputCanvas.getContext('2d');
-      inCtx.imageSmoothingEnabled = true;
-      inCtx.imageSmoothingQuality = 'high';
-      inCtx.drawImage(sourceImg, 0, 0, w, h);
-
-      const srcImgData = inCtx.getImageData(0, 0, w, h);
-      const bgInfo = estimateOriginalBackgroundColor(srcImgData, w, h);
-
-      // Prioritas 1: Xenova/modnet via Transformers.js
-      try {
-        const transformers = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2');
-        transformers.env.allowLocalModels = false;
-
-        if (!modnetModel || !modnetProcessor) {
-          modnetModel = await transformers.AutoModel.from_pretrained('Xenova/modnet', {
-            device: 'wasm',
-            dtype: 'fp32'
-          });
-          modnetProcessor = await transformers.AutoProcessor.from_pretrained('Xenova/modnet');
-        }
-
-        const dataUrl = inputCanvas.toDataURL('image/jpeg', 0.95);
-        const rawInputImg = await transformers.RawImage.fromURL(dataUrl);
-        const { pixel_values } = await modnetProcessor(rawInputImg);
-        const { output } = await modnetModel({ input: pixel_values });
-
-        const maskRawImage = await transformers.RawImage.fromTensor(output[0].mul(255).to('uint8')).resize(w, h);
-        const maskData = maskRawImage.data;
-
-        const alphaFloat = new Float32Array(w * h);
-        const channels = maskRawImage.channels || 1;
-        for (let i = 0; i < w * h; i++) {
-          alphaFloat[i] = maskData[i * channels] / 255.0;
-        }
-
-        return await buildCleanForegroundFromMask(inputCanvas, alphaFloat, bgInfo);
-      } catch (hfErr) {
-        console.warn('Fallback ke MediaPipe Selfie Segmentation:', hfErr);
-      }
-
-      // Fallback Otomatis: MediaPipe Selfie Segmentation
-      if (!selfieSegmenterInstance) {
-        selfieSegmenterInstance = new window.SelfieSegmentation({
-          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
-        });
-        selfieSegmenterInstance.setOptions({ modelSelection: 0 });
-        await selfieSegmenterInstance.initialize();
-      }
-
-      const results = await new Promise((resolve, reject) => {
-        const timeoutId = setTimeout(() => reject(new Error('Timeout AI Segmentation')), 20000);
-        selfieSegmenterInstance.onResults((res) => {
-          clearTimeout(timeoutId);
-          resolve(res);
-        });
-        selfieSegmenterInstance.send({ image: inputCanvas }).catch((err) => {
-          clearTimeout(timeoutId);
-          reject(err);
-        });
-      });
-
-      const maskCanvas = document.createElement('canvas');
-      maskCanvas.width = w;
-      maskCanvas.height = h;
-      const mCtx = maskCanvas.getContext('2d');
-      mCtx.imageSmoothingEnabled = true;
-      mCtx.imageSmoothingQuality = 'high';
-      mCtx.drawImage(results.segmentationMask, 0, 0, w, h);
-
-      const mData = mCtx.getImageData(0, 0, w, h).data;
-      const alphaFloat = new Float32Array(w * h);
-      for (let i = 0; i < w * h; i++) {
-        alphaFloat[i] = mData[i * 4] / 255.0;
-      }
-
-      return await buildCleanForegroundFromMask(inputCanvas, alphaFloat, bgInfo);
-    }
-
-    async function handleBackgroundColorChange() {
-      if (!originalUploadedImage) return;
-
-      const targetBg = getSelectedBgColorValue();
-
-      if (targetBg === 'original') {
-        currentImage = originalUploadedImage;
-        updateSinglePreviewDisplay();
-        if (currentWorkflowStep === 2) processImage();
-        savePhotoSessionState();
-        return;
-      }
-
-      if (segmentedForegroundImage) {
-        currentImage = await compositeWithSolidBackground(segmentedForegroundImage, targetBg);
-        updateSinglePreviewDisplay();
-        if (currentWorkflowStep === 2) processImage();
-        savePhotoSessionState();
-        return;
-      }
-
-      if (isRemovingBg) return;
-      isRemovingBg = true;
-
-      const loadingBox = document.getElementById('ai-bg-loading');
-      if (loadingBox) loadingBox.classList.remove('hidden');
-
-      try {
-        segmentedForegroundImage = await computeAutomaticForeground(originalUploadedImage);
-
-        const latestBg = getSelectedBgColorValue();
-        if (latestBg === 'original') {
-          currentImage = originalUploadedImage;
-        } else {
-          currentImage = await compositeWithSolidBackground(segmentedForegroundImage, latestBg);
-        }
-        updateSinglePreviewDisplay();
-        if (currentWorkflowStep === 2) processImage();
-        savePhotoSessionState();
-        showAppToast('Warna background berhasil diganti secara otomatis!', 'info');
-      } catch (err) {
-        console.error('AI Background Removal Error:', err);
-        showAppToast('Gagal mengganti background otomatis. Pastikan koneksi internet stabil.', 'error');
-        const origRadio = document.querySelector('input[name="bgColorOption"][value="original"]');
-        if (origRadio) origRadio.checked = true;
-        currentImage = originalUploadedImage;
-        updateSinglePreviewDisplay();
-        if (currentWorkflowStep === 2) processImage();
-      } finally {
-        isRemovingBg = false;
-        if (loadingBox) loadingBox.classList.add('hidden');
-      }
-    }
-
-    // Session Storage Persistence
-    function savePhotoSessionState() {
-      if (isRestoringPhotoSession) return;
-      try {
-        if (!currentImage) {
-          sessionStorage.removeItem(PHOTO_SESSION_KEY);
-          return;
-        }
-        const layoutEl = document.querySelector('input[name="layoutSize"]:checked');
-        const colorEl = document.querySelector('input[name="colorMode"]:checked');
-        const bgOptEl = document.querySelector('input[name="bgColorOption"]:checked');
-
-        const state = {
-          imageSrc: currentImage.src,
-          originalImageSrc: originalUploadedImage ? originalUploadedImage.src : currentImage.src,
-          bgColorOption: bgOptEl ? bgOptEl.value : 'original',
-          customBgColor: document.getElementById('custom-bg-picker')?.value || '#0090d4',
-          layoutSize: layoutEl ? layoutEl.value : '3x4',
-          colorMode: colorEl ? colorEl.value : 'color',
-          qty4x6: document.getElementById('qty-4x6')?.value || '4',
-          qty3x4: document.getElementById('qty-3x4')?.value || '4',
-          qty2x3: document.getElementById('qty-2x3')?.value || '4',
-        };
-        sessionStorage.setItem(PHOTO_SESSION_KEY, JSON.stringify(state));
-      } catch (e) {}
-    }
-
-    function clearPhotoSessionState() {
-      sessionStorage.removeItem(PHOTO_SESSION_KEY);
-    }
-
-    async function restorePhotoSessionState() {
-      const raw = sessionStorage.getItem(PHOTO_SESSION_KEY);
-      if (!raw) return;
-      try {
-        const state = JSON.parse(raw);
-        if (!state || !state.imageSrc) return;
-
-        isRestoringPhotoSession = true;
-
-        if (state.layoutSize) {
-          const r = document.querySelector(`input[name="layoutSize"][value="${state.layoutSize}"]`);
-          if (r) r.checked = true;
-        }
-        if (state.colorMode) {
-          const c = document.querySelector(`input[name="colorMode"][value="${state.colorMode}"]`);
-          if (c) c.checked = true;
-        }
-        if (state.bgColorOption) {
-          const b = document.querySelector(`input[name="bgColorOption"][value="${state.bgColorOption}"]`);
-          if (b) b.checked = true;
-        }
-        if (state.customBgColor && document.getElementById('custom-bg-picker')) {
-          document.getElementById('custom-bg-picker').value = state.customBgColor;
-        }
-
-        if (document.getElementById('qty-4x6')) document.getElementById('qty-4x6').value = state.qty4x6 || '4';
-        if (document.getElementById('qty-3x4')) document.getElementById('qty-3x4').value = state.qty3x4 || '4';
-        if (document.getElementById('qty-2x3')) document.getElementById('qty-2x3').value = state.qty2x3 || '4';
-
-        const customControls = document.getElementById('custom-controls');
-        if (customControls) {
-          customControls.classList.toggle('hidden', state.layoutSize !== 'custom');
-        }
-
-        if (state.originalImageSrc) {
-          const origImg = new Image();
-          origImg.onload = () => { originalUploadedImage = origImg; };
-          origImg.src = state.originalImageSrc;
-        }
-
-        const img = new Image();
-        img.onload = function () {
-          currentImage = img;
-          if (!originalUploadedImage) originalUploadedImage = img;
-          isRestoringPhotoSession = false;
-          updateSinglePreviewDisplay();
-          switchWorkflowStep(1);
-          processImage();
-          savePhotoSessionState();
-        };
-        img.onerror = function () {
-          isRestoringPhotoSession = false;
-          clearPhotoSessionState();
-        };
-        img.src = state.imageSrc;
-      } catch (e) {
-        isRestoringPhotoSession = false;
-      }
-    }
-
-    // Drag & Drop Upload Handlers
-    dropZone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      dropZone.classList.add('border-mirai-500', 'bg-mirai-50/50', 'dark:bg-mirai-500/15');
-    });
-    dropZone.addEventListener('dragleave', (e) => {
-      e.preventDefault();
-      dropZone.classList.remove('border-mirai-500', 'bg-mirai-50/50', 'dark:bg-mirai-500/15');
-    });
-    dropZone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dropZone.classList.remove('border-mirai-500', 'bg-mirai-50/50', 'dark:bg-mirai-500/15');
-      if (e.dataTransfer.files.length) {
-        fileInput.files = e.dataTransfer.files;
-        handleFileUpload();
-      }
-    });
-    fileInput.addEventListener('change', handleFileUpload);
-
-    function handleFileUpload() {
-      if (fileInput.files.length === 0) return;
-      const file = fileInput.files[0];
-
+    // Upload File
+    document.getElementById('image-upload').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
       if (!file.type.match('image.*')) {
-        showAppToast('Mohon unggah file berupa gambar (JPG/PNG).', 'error');
+        showAppToast('Mohon unggah file gambar (JPG/PNG/WebP).', 'error');
         return;
       }
-
       const reader = new FileReader();
-      reader.onload = function (event) {
+      reader.onload = (ev) => {
         const img = new Image();
-        img.onload = function () {
+        img.onload = () => {
           originalUploadedImage = img;
           segmentedForegroundImage = null;
           currentImage = img;
+          cropZoom = 1;
+          cropOffsetX = 0;
+          cropOffsetY = 0;
+          document.getElementById('zoom-slider').value = '1';
+          document.getElementById('drop-zone').classList.add('hidden');
+          document.getElementById('crop-stage-wrapper').classList.remove('hidden');
+          document.getElementById('crop-stage-wrapper').classList.add('flex');
 
-          switchWorkflowStep(1);
+          const baseName = file.name.replace(/\.[^/.]+$/, '');
+          document.getElementById('single-filename-input').value = `${baseName}_pasfoto`;
+          document.getElementById('a4-filename-input').value = `${baseName}_A4`;
 
-          const currentBgChoice = getSelectedBgColorValue();
-          if (currentBgChoice !== 'original') {
+          const bgChoice = getSelectedBgColorValue();
+          if (bgChoice !== 'original') {
             handleBackgroundColorChange();
           } else {
-            updateSinglePreviewDisplay();
-            savePhotoSessionState();
+            renderCropCanvas();
           }
+          showAppToast('Foto berhasil dimuat!');
         };
-        img.src = event.target.result;
+        img.src = ev.target.result;
       };
       reader.readAsDataURL(file);
-    }
-
-    function toggleCustomControls() {
-      const layoutType = document.querySelector('input[name="layoutSize"]:checked').value;
-      const customControls = document.getElementById('custom-controls');
-      customControls.classList.toggle('hidden', layoutType !== 'custom');
-      processImage();
-    }
-
-    // Render Layout A4 (300 DPI) persis seperti generatorPhoto.html asli
-    function processImage() {
-      if (!currentImage) return;
-
-      if (currentWorkflowStep === 2) {
-        previewEmpty.classList.add('hidden');
-        document.getElementById('preview-single-active')?.classList.add('hidden');
-        previewActive.classList.remove('hidden');
-      }
-
-      const layoutType = document.querySelector('input[name="layoutSize"]:checked').value;
-      const colorMode = document.querySelector('input[name="colorMode"]:checked').value;
-
-      vCanvas.width = A4_PIXELS_W;
-      vCanvas.height = A4_PIXELS_H;
-
-      ctxVirtual.fillStyle = '#ffffff';
-      ctxVirtual.fillRect(0, 0, A4_PIXELS_W, A4_PIXELS_H);
-      ctxVirtual.imageSmoothingEnabled = true;
-      ctxVirtual.imageSmoothingQuality = 'high';
-
-      ctxVirtual.strokeStyle = '#e5e7eb';
-      ctxVirtual.lineWidth = 2;
-
-      if (layoutType !== 'custom') {
-        const config = LAYOUT_CONFIG[layoutType];
-
-        const originalRatio = currentImage.width / currentImage.height;
-        let cropWidth, cropHeight, cropStartX, cropStartY;
-
-        if (originalRatio > config.targetRatio) {
-          cropHeight = currentImage.height;
-          cropWidth = cropHeight * config.targetRatio;
-          cropStartX = (currentImage.width - cropWidth) / 2;
-          cropStartY = 0;
-        } else {
-          cropWidth = currentImage.width;
-          cropHeight = cropWidth / config.targetRatio;
-          cropStartX = 0;
-          cropStartY = (currentImage.height - cropHeight) / 2;
-        }
-
-        const photoWidthPx = (config.photoWidthMM / MM_TO_INCH) * DPI;
-        const photoHeightPx = (config.photoHeightMM / MM_TO_INCH) * DPI;
-        const gapPx = (config.gapMM / MM_TO_INCH) * DPI;
-
-        const contentWidthPx = (config.cols * photoWidthPx) + ((config.cols - 1) * gapPx);
-        const contentHeightPx = (config.rows * photoHeightPx) + ((config.rows - 1) * gapPx);
-
-        const startXPx = (A4_PIXELS_W - contentWidthPx) / 2;
-        const startYPx = (A4_PIXELS_H - contentHeightPx) / 2;
-
-        let photoIndex = 0;
-        const totalPhotos = config.rows * config.cols;
-        const halfPhotos = Math.floor(totalPhotos / 2);
-
-        for (let row = 0; row < config.rows; row++) {
-          for (let col = 0; col < config.cols; col++) {
-            const drawX = startXPx + (col * (photoWidthPx + gapPx));
-            const drawY = startYPx + (row * (photoHeightPx + gapPx));
-
-            let isBW = false;
-            if (colorMode === 'bw') isBW = true;
-            else if (colorMode === 'half' && photoIndex >= halfPhotos) isBW = true;
-
-            ctxVirtual.filter = isBW ? 'grayscale(100%)' : 'none';
-            ctxVirtual.drawImage(
-              currentImage,
-              cropStartX, cropStartY, cropWidth, cropHeight,
-              drawX, drawY, photoWidthPx, photoHeightPx
-            );
-
-            ctxVirtual.filter = 'none';
-            ctxVirtual.strokeRect(drawX, drawY, photoWidthPx, photoHeightPx);
-
-            photoIndex++;
-          }
-        }
-      } else {
-        const q4x6 = parseInt(document.getElementById('qty-4x6').value, 10) || 0;
-        const q3x4 = parseInt(document.getElementById('qty-3x4').value, 10) || 0;
-        const q2x3 = parseInt(document.getElementById('qty-2x3').value, 10) || 0;
-
-        const renderQueue = [];
-        for (let i = 0; i < q4x6; i++) renderQueue.push('4x6');
-        for (let i = 0; i < q3x4; i++) renderQueue.push('3x4');
-        for (let i = 0; i < q2x3; i++) renderQueue.push('2x3');
-
-        const marginPx = Math.round((12.7 / MM_TO_INCH) * DPI);
-        const gapPx = Math.round((4 / MM_TO_INCH) * DPI);
-
-        let currentX = marginPx;
-        let currentY = marginPx;
-        let currentRowMaxHeight = 0;
-        let overCapacity = false;
-
-        let photoIndex = 0;
-        const totalPhotos = renderQueue.length;
-        const halfPhotos = Math.floor(totalPhotos / 2);
-
-        for (let type of renderQueue) {
-          const conf = LAYOUT_CONFIG[type];
-          const pw = (conf.photoWidthMM / MM_TO_INCH) * DPI;
-          const ph = (conf.photoHeightMM / MM_TO_INCH) * DPI;
-
-          if (currentX + pw > A4_PIXELS_W - marginPx) {
-            currentX = marginPx;
-            currentY += currentRowMaxHeight + gapPx;
-            currentRowMaxHeight = 0;
-          }
-
-          if (currentY + ph > A4_PIXELS_H - marginPx) {
-            overCapacity = true;
-            break;
-          }
-
-          let cw, ch, cx, cy;
-          const imgRatio = currentImage.width / currentImage.height;
-          if (imgRatio > conf.targetRatio) {
-            ch = currentImage.height;
-            cw = ch * conf.targetRatio;
-            cx = (currentImage.width - cw) / 2;
-            cy = 0;
-          } else {
-            cw = currentImage.width;
-            ch = cw / conf.targetRatio;
-            cx = 0;
-            cy = (currentImage.height - ch) / 2;
-          }
-
-          let isBW = false;
-          if (colorMode === 'bw') isBW = true;
-          else if (colorMode === 'half' && photoIndex >= halfPhotos) isBW = true;
-
-          ctxVirtual.filter = isBW ? 'grayscale(100%)' : 'none';
-          ctxVirtual.drawImage(currentImage, cx, cy, cw, ch, currentX, currentY, pw, ph);
-
-          ctxVirtual.filter = 'none';
-          ctxVirtual.strokeRect(currentX, currentY, pw, ph);
-
-          currentX += pw + gapPx;
-          currentRowMaxHeight = Math.max(currentRowMaxHeight, ph);
-          photoIndex++;
-        }
-
-        document.getElementById('custom-warning').classList.toggle('hidden', !overCapacity);
-      }
-
-      previewCanvas.width = A4_PIXELS_W;
-      previewCanvas.height = A4_PIXELS_H;
-      ctxPreview.drawImage(vCanvas, 0, 0);
-      savePhotoSessionState();
-    }
+    });
 
     function clearImage() {
       originalUploadedImage = null;
       segmentedForegroundImage = null;
       currentImage = null;
-      fileInput.value = '';
-      const origRadio = document.querySelector('input[name="bgColorOption"][value="original"]');
-      if (origRadio) origRadio.checked = true;
-      const bgEditorCard = document.getElementById('bg-editor-card');
-      if (bgEditorCard) bgEditorCard.classList.add('opacity-50', 'pointer-events-none');
-      const uploadTitle = document.getElementById('upload-title-text');
-      if (uploadTitle) uploadTitle.textContent = 'Pilih Foto Pas Foto Anda';
-      clearPhotoSessionState();
+      document.getElementById('image-upload').value = '';
+      document.getElementById('drop-zone').classList.remove('hidden');
+      document.getElementById('crop-stage-wrapper').classList.add('hidden');
+      document.getElementById('crop-stage-wrapper').classList.remove('flex');
+      document.getElementById('single-filename-input').value = 'pas_foto';
+      document.getElementById('a4-filename-input').value = 'Layout_PasFoto_A4';
       switchWorkflowStep(1);
     }
 
-    // Download Foto Satuan HD (Asli)
-    function downloadSinglePhoto() {
-      if (!currentImage) {
-        showAppToast('Silakan unggah foto terlebih dahulu.', 'error');
-        return;
+    // AI Segmentasi (MODNet -> MediaPipe fallback)
+    async function computeAutomaticForeground(sourceImg) {
+      const maxDim = 1024;
+      let w = sourceImg.width;
+      let h = sourceImg.height;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+        else { w = Math.round((w * maxDim) / h); h = maxDim; }
       }
+      const inputCanvas = document.createElement('canvas');
+      inputCanvas.width = w;
+      inputCanvas.height = h;
+      const inCtx = inputCanvas.getContext('2d');
+      inCtx.drawImage(sourceImg, 0, 0, w, h);
 
       try {
-        const tempCanvas = document.createElement('canvas');
-        tempCanvas.width = currentImage.width;
-        tempCanvas.height = currentImage.height;
-        const tCtx = tempCanvas.getContext('2d');
-
-        tCtx.fillStyle = '#ffffff';
-        tCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
-        tCtx.drawImage(currentImage, 0, 0);
-
-        const dataUrl = tempCanvas.toDataURL('image/jpeg', 0.95);
-        const bgOpt = getSelectedBgColorValue();
-        const bgLabel = bgOpt === 'original' ? 'Asli' : (bgOpt === '#db1514' ? 'Merah' : (bgOpt === '#0054a6' ? 'Biru' : (bgOpt === '#ffffff' ? 'Putih' : 'Custom')));
-
-        const a = document.createElement('a');
-        a.href = dataUrl;
-        a.download = `PasFoto_Bg${bgLabel}_${Date.now()}.jpg`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-
-        showAppToast('Pas foto satuan (HD) berhasil diunduh!', 'info');
-      } catch (err) {
-        console.error(err);
-        showAppToast('Gagal mengunduh foto. Silakan coba lagi.', 'error');
+        const transformers = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2');
+        transformers.env.allowLocalModels = false;
+        if (!modnetModel || !modnetProcessor) {
+          modnetModel = await transformers.AutoModel.from_pretrained('Xenova/modnet', { device: 'wasm', dtype: 'fp32' });
+          modnetProcessor = await transformers.AutoProcessor.from_pretrained('Xenova/modnet');
+        }
+        const rawInputImg = await transformers.RawImage.fromURL(inputCanvas.toDataURL('image/jpeg', 0.95));
+        const { pixel_values } = await modnetProcessor(rawInputImg);
+        const { output } = await modnetModel({ input: pixel_values });
+        const maskRaw = await transformers.RawImage.fromTensor(output[0].mul(255).to('uint8')).resize(w, h);
+        return applyMaskToCanvas(inputCanvas, maskRaw.data, maskRaw.channels || 1);
+      } catch (e) {
+        if (!selfieSegmenterInstance) {
+          selfieSegmenterInstance = new window.SelfieSegmentation({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`,
+          });
+          selfieSegmenterInstance.setOptions({ modelSelection: 0 });
+          await selfieSegmenterInstance.initialize();
+        }
+        const res = await new Promise((resolve, reject) => {
+          selfieSegmenterInstance.onResults(resolve);
+          selfieSegmenterInstance.send({ image: inputCanvas }).catch(reject);
+        });
+        const mc = document.createElement('canvas');
+        mc.width = w; mc.height = h;
+        const mctx = mc.getContext('2d');
+        mctx.drawImage(res.segmentationMask, 0, 0, w, h);
+        const mdata = mctx.getImageData(0, 0, w, h).data;
+        return applyMaskToCanvas(inputCanvas, mdata, 4);
       }
     }
 
-    // Download PDF A4 Siap Cetak via jsPDF (Asli)
-    function downloadA4() {
+    function applyMaskToCanvas(srcCanvas, maskData, channels) {
+      return new Promise((resolve) => {
+        const w = srcCanvas.width, h = srcCanvas.height;
+        const sCtx = srcCanvas.getContext('2d');
+        const imgData = sCtx.getImageData(0, 0, w, h);
+        const px = imgData.data;
+        const total = w * h;
+
+        // 1. Deteksi rata-rata warna latar asli dari sudut kiri-atas & kanan-atas
+        let bgR = 0, bgG = 0, bgB = 0, bgCount = 0;
+        const sample = (sx, sy) => {
+          const i = (sy * w + sx) * 4;
+          bgR += px[i]; bgG += px[i + 1]; bgB += px[i + 2];
+          bgCount++;
+        };
+        for (let y = 2; y < Math.min(20, h); y += 2) {
+          for (let x = 2; x < Math.min(20, w); x += 2) {
+            sample(x, y);
+            sample(w - 1 - x, y);
+          }
+        }
+        bgR /= bgCount; bgG /= bgCount; bgB /= bgCount;
+
+        // 2. Normalisasi alpha awal dari mask AI
+        const rawAlpha = new Float32Array(total);
+        for (let i = 0; i < total; i++) {
+          const a = maskData[i * channels] / 255;
+          rawAlpha[i] = a > 0.78 ? 1.0 : (a < 0.18 ? 0.0 : (a - 0.18) / 0.60);
+        }
+
+        // 3. Erode mask 2px untuk mengikis halo latar lama di tepi rambut/bahu
+        const eroded = new Float32Array(total);
+        const radius = 2;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            let minA = rawAlpha[y * w + x];
+            if (minA > 0) {
+              for (let dy = -radius; dy <= radius; dy++) {
+                const ny = y + dy;
+                if (ny < 0 || ny >= h) continue;
+                for (let dx = -radius; dx <= radius; dx++) {
+                  const nx = x + dx;
+                  if (nx < 0 || nx >= w) continue;
+                  const v = rawAlpha[ny * w + nx];
+                  if (v < minA) minA = v;
+                }
+              }
+            }
+            eroded[y * w + x] = minA;
+          }
+        }
+
+        // 4. Soft feathering 3x3 agar tepi tetap halus (tidak bergerigi)
+        const finalAlpha = new Float32Array(total);
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = y * w + x;
+            if (x === 0 || x === w - 1 || y === 0 || y === h - 1) {
+              finalAlpha[idx] = eroded[idx];
+            } else {
+              finalAlpha[idx] = (
+                eroded[idx - w - 1] + eroded[idx - w] * 2 + eroded[idx - w + 1] +
+                eroded[idx - 1] * 2 + eroded[idx] * 4 + eroded[idx + 1] * 2 +
+                eroded[idx + w - 1] + eroded[idx + w] * 2 + eroded[idx + w + 1]
+              ) / 16;
+            }
+          }
+        }
+
+        // 5. Terapkan alpha + Color Despill (hilangkan bocoran warna latar lama di tepi)
+        for (let i = 0; i < total; i++) {
+          const pIdx = i * 4;
+          const a = finalAlpha[i];
+          if (a <= 0.04) {
+            px[pIdx + 3] = 0;
+            continue;
+          }
+
+          let r = px[pIdx], g = px[pIdx + 1], b = px[pIdx + 2];
+          if (a < 0.92) {
+            // Cek seberapa dekat warna piksel tepi dengan warna latar asli
+            const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
+            if (dist < 110) {
+              const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+              const despill = (1 - a) * (1 - dist / 110) * 0.85;
+              r = Math.round(r * (1 - despill) + lum * despill);
+              g = Math.round(g * (1 - despill) + lum * despill);
+              b = Math.round(b * (1 - despill) + lum * despill);
+            }
+          }
+
+          px[pIdx] = r;
+          px[pIdx + 1] = g;
+          px[pIdx + 2] = b;
+          px[pIdx + 3] = Math.round(Math.min(1, a) * 255);
+        }
+
+        sCtx.putImageData(imgData, 0, 0);
+        const fg = new Image();
+        fg.onload = () => resolve(fg);
+        fg.src = srcCanvas.toDataURL('image/png');
+      });
+    }
+
+    function compositeWithSolidBg(fgImg, hexColor) {
+      return new Promise((resolve) => {
+        const c = document.createElement('canvas');
+        c.width = fgImg.width; c.height = fgImg.height;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = hexColor;
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(fgImg, 0, 0);
+        const out = new Image();
+        out.onload = () => resolve(out);
+        out.src = c.toDataURL('image/png');
+      });
+    }
+
+    async function handleBackgroundColorChange() {
+      const targetBg = getSelectedBgColorValue();
+      const btnLabel = document.getElementById('btn-download-single-label');
+      btnLabel.textContent = targetBg === 'transparent' ? 'Unduh Pas Foto (PNG Transparan)' : 'Buat & Unduh Pas Foto';
+      document.getElementById('single-ext-suffix').textContent = targetBg === 'transparent' ? '.png' : '.jpg';
+
+      if (!originalUploadedImage) return;
+      if (targetBg === 'original') {
+        currentImage = originalUploadedImage;
+        renderCropCanvas();
+        return;
+      }
+      if (segmentedForegroundImage) {
+        currentImage = targetBg === 'transparent'
+          ? segmentedForegroundImage
+          : await compositeWithSolidBg(segmentedForegroundImage, targetBg);
+        renderCropCanvas();
+        return;
+      }
+      if (isRemovingBg) return;
+      isRemovingBg = true;
+      document.getElementById('ai-bg-loading').classList.remove('hidden');
+      try {
+        segmentedForegroundImage = await computeAutomaticForeground(originalUploadedImage);
+        const latest = getSelectedBgColorValue();
+        currentImage = latest === 'transparent'
+          ? segmentedForegroundImage
+          : (latest === 'original' ? originalUploadedImage : await compositeWithSolidBg(segmentedForegroundImage, latest));
+        renderCropCanvas();
+        showAppToast('Warna latar berhasil diperbarui!');
+      } catch (err) {
+        showAppToast('Gagal memproses AI. Coba lagi nanti.', 'error');
+      } finally {
+        isRemovingBg = false;
+        document.getElementById('ai-bg-loading').classList.add('hidden');
+      }
+    }
+
+    // Download Foto Satuan + Batas Ukuran Berkas (KB)
+    function downloadSinglePhoto() {
       if (!currentImage) {
-        showAppToast('Silakan unggah foto terlebih dahulu.', 'error');
+        showAppToast('Unggah foto terlebih dahulu.', 'error');
+        return;
+      }
+      const sizeKey = document.getElementById('single-size-select').value;
+      const dpi = parseInt(document.getElementById('dpi-select').value, 10) || 300;
+      const spec = SIZE_CM[sizeKey];
+      const targetW = Math.round((spec.w / 2.54) * dpi);
+      const targetH = Math.round((spec.h / 2.54) * dpi);
+      const bgVal = getSelectedBgColorValue();
+      const maxKb = parseInt(document.getElementById('max-kb-input').value, 10) || 0;
+      const rawName = (document.getElementById('single-filename-input').value || '').trim();
+      const baseName = (rawName || `PasFoto_${sizeKey}_${dpi}dpi`).replace(/\.(jpg|jpeg|png)$/i, '');
+
+      const outCanvas = renderCroppedImageToCanvas(targetW, targetH, bgVal);
+
+      if (bgVal === 'transparent') {
+        const a = document.createElement('a');
+        a.href = outCanvas.toDataURL('image/png');
+        a.download = `${baseName}.png`;
+        a.click();
+        showAppToast(`Pas foto ${baseName}.png berhasil diunduh!`);
         return;
       }
 
-      const btn = document.getElementById('btn-download');
-      const originalText = btn.innerHTML;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Menyimpan PDF...';
-      btn.disabled = true;
-
-      setTimeout(() => {
-        try {
-          const imgData = previewCanvas.toDataURL('image/jpeg', 1.0);
-          const { jsPDF } = window.jspdf;
-          const pdf = new jsPDF({
-            orientation: 'portrait',
-            unit: 'mm',
-            format: 'a4'
-          });
-
-          pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
-
-          const layoutType = document.querySelector('input[name="layoutSize"]:checked').value;
-          pdf.save(`Layout_PasFoto_${layoutType}_SiapCetak.pdf`);
-          showAppToast('PDF A4 siap cetak berhasil diunduh!', 'info');
-        } catch (err) {
-          console.error(err);
-          showAppToast('Gagal menyimpan PDF. Coba lagi.', 'error');
-        } finally {
-          btn.innerHTML = originalText;
-          btn.disabled = false;
+      // Kompresi otomatis jika batas KB diisi (> 0)
+      let quality = 0.95;
+      let dataUrl = outCanvas.toDataURL('image/jpeg', quality);
+      if (maxKb > 0) {
+        const maxBytes = maxKb * 1024;
+        while (quality > 0.25) {
+          const byteLen = Math.round((dataUrl.length - 23) * 0.75);
+          if (byteLen <= maxBytes) break;
+          quality -= 0.05;
+          dataUrl = outCanvas.toDataURL('image/jpeg', quality);
         }
-      }, 100);
+      }
+
+      const finalKb = Math.round(((dataUrl.length - 23) * 0.75) / 1024);
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `${baseName}.jpg`;
+      a.click();
+      showAppToast(`Berhasil diunduh: ${baseName}.jpg (~${finalKb} KB)!`);
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
-      restorePhotoSessionState();
-    });
+    // Tahap 2: Render A4 300 DPI
+    function toggleCustomControls() {
+      const val = document.querySelector('input[name="layoutSize"]:checked').value;
+      document.getElementById('custom-controls').classList.toggle('hidden', val !== 'custom');
+      processImage();
+    }
+
+    function processImage() {
+      if (!currentImage) return;
+      const vCanvas = document.getElementById('virtual-canvas');
+      const pCanvas = document.getElementById('preview-canvas');
+      const ctxV = vCanvas.getContext('2d');
+      vCanvas.width = A4_PIXELS_W;
+      vCanvas.height = A4_PIXELS_H;
+      ctxV.fillStyle = '#ffffff';
+      ctxV.fillRect(0, 0, A4_PIXELS_W, A4_PIXELS_H);
+      ctxV.strokeStyle = '#e5e7eb';
+      ctxV.lineWidth = 2;
+
+      const layoutType = document.querySelector('input[name="layoutSize"]:checked').value;
+      const colorMode = document.querySelector('input[name="colorMode"]:checked').value;
+      const bgVal = getSelectedBgColorValue();
+
+      if (layoutType !== 'custom') {
+        const conf = LAYOUT_CONFIG[layoutType];
+        const pw = (conf.photoWidthMM / MM_TO_INCH) * DPI_A4;
+        const ph = (conf.photoHeightMM / MM_TO_INCH) * DPI_A4;
+        const gap = (conf.gapMM / MM_TO_INCH) * DPI_A4;
+        const cropped = renderCroppedImageToCanvas(Math.round(pw), Math.round(ph), bgVal === 'transparent' ? '#ffffff' : bgVal);
+
+        const startX = (A4_PIXELS_W - (conf.cols * pw + (conf.cols - 1) * gap)) / 2;
+        const startY = (A4_PIXELS_H - (conf.rows * ph + (conf.rows - 1) * gap)) / 2;
+        const total = conf.rows * conf.cols;
+        let idx = 0;
+
+        for (let r = 0; r < conf.rows; r++) {
+          for (let c = 0; c < conf.cols; c++) {
+            const isBW = colorMode === 'bw' || (colorMode === 'half' && idx >= Math.floor(total / 2));
+            ctxV.filter = isBW ? 'grayscale(100%)' : 'none';
+            ctxV.drawImage(cropped, startX + c * (pw + gap), startY + r * (ph + gap), pw, ph);
+            ctxV.filter = 'none';
+            ctxV.strokeRect(startX + c * (pw + gap), startY + r * (ph + gap), pw, ph);
+            idx++;
+          }
+        }
+      } else {
+        const q4 = parseInt(document.getElementById('qty-4x6').value, 10) || 0;
+        const q3 = parseInt(document.getElementById('qty-3x4').value, 10) || 0;
+        const q2 = parseInt(document.getElementById('qty-2x3').value, 10) || 0;
+        const queue = [...Array(q4).fill('4x6'), ...Array(q3).fill('3x4'), ...Array(q2).fill('2x3')];
+        const margin = Math.round((12.7 / MM_TO_INCH) * DPI_A4);
+        const gap = Math.round((4 / MM_TO_INCH) * DPI_A4);
+        let x = margin, y = margin, rowH = 0, over = false, idx = 0;
+
+        for (const t of queue) {
+          const conf = LAYOUT_CONFIG[t];
+          const pw = (conf.photoWidthMM / MM_TO_INCH) * DPI_A4;
+          const ph = (conf.photoHeightMM / MM_TO_INCH) * DPI_A4;
+          if (x + pw > A4_PIXELS_W - margin) { x = margin; y += rowH + gap; rowH = 0; }
+          if (y + ph > A4_PIXELS_H - margin) { over = true; break; }
+          const cropped = renderCroppedImageToCanvas(Math.round(pw), Math.round(ph), bgVal === 'transparent' ? '#ffffff' : bgVal);
+          const isBW = colorMode === 'bw' || (colorMode === 'half' && idx >= Math.floor(queue.length / 2));
+          ctxV.filter = isBW ? 'grayscale(100%)' : 'none';
+          ctxV.drawImage(cropped, x, y, pw, ph);
+          ctxV.filter = 'none';
+          ctxV.strokeRect(x, y, pw, ph);
+          x += pw + gap;
+          rowH = Math.max(rowH, ph);
+          idx++;
+        }
+        document.getElementById('custom-warning').classList.toggle('hidden', !over);
+      }
+
+      pCanvas.width = A4_PIXELS_W;
+      pCanvas.height = A4_PIXELS_H;
+      pCanvas.getContext('2d').drawImage(vCanvas, 0, 0);
+    }
+
+    function downloadA4() {
+      if (!currentImage) return;
+      const pCanvas = document.getElementById('preview-canvas');
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      pdf.addImage(pCanvas.toDataURL('image/jpeg', 1.0), 'JPEG', 0, 0, 210, 297);
+      const layoutType = document.querySelector('input[name="layoutSize"]:checked').value;
+      const rawName = (document.getElementById('a4-filename-input').value || '').trim();
+      const baseName = (rawName || `Layout_PasFoto_${layoutType}_SiapCetak`).replace(/\.pdf$/i, '');
+      pdf.save(`${baseName}.pdf`);
+      showAppToast(`${baseName}.pdf siap cetak berhasil diunduh!`);
+    }
+
+    handleSingleSizeOrDpiChange();
   </script>
 </body>
 </html>

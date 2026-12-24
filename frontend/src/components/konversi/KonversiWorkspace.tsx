@@ -1,17 +1,17 @@
 'use client';
 
-import { ChangeEvent, DragEvent, useMemo, useRef, useState } from 'react';
+import { ChangeEvent, DragEvent, MouseEvent, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   ArrowRight,
+  Check,
   Download,
   FileText,
   LoaderCircle,
-  Sparkles,
   Trash2,
+  TriangleAlert,
   UploadCloud,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { FilenameInput } from '@/components/ui/FilenameInput';
 import { Toggle } from '@/components/ui/Toggle';
@@ -46,7 +46,6 @@ import {
   pdfToImage,
   pdfToMarkdown,
 } from '@/lib/conversion/converters';
-import { createSampleFile } from '@/lib/conversion/sample';
 
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
@@ -105,6 +104,24 @@ function triggerBlobDownload(blob: Blob, filename: string) {
   link.click();
   document.body.removeChild(link);
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function SelectChevron({ accent = false }: { accent?: boolean }) {
+  return (
+    <svg
+      className={cn(
+        'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4',
+        accent ? 'text-mirai-500 dark:text-mirai-200' : 'text-slate-400 dark:text-slate-500',
+      )}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+    </svg>
+  );
 }
 
 export function KonversiWorkspace() {
@@ -166,13 +183,17 @@ export function KonversiWorkspace() {
       setDetectedFormat(null);
       return;
     }
+    const rawExt = extensionOf(nextFile.name).toLowerCase();
     if (nextFile.size > MAX_FILE_BYTES) {
-      showToast('Ukuran file melebihi batas 50 MB.', 'error');
+      showToast('Ukuran file melebihi batas maksimal 50 MB.', 'warning');
       return;
     }
     const format = formatFromFilename(nextFile.name);
     if (!format) {
-      showToast('Format file tidak didukung. Gunakan PDF, Word, Excel, PPT, atau gambar.', 'error');
+      showToast(
+        `Format .${rawExt || '?'} belum didukung. Gunakan PDF, Office, JPG, atau PNG.`,
+        'error',
+      );
       return;
     }
     setFile(nextFile);
@@ -224,21 +245,23 @@ export function KonversiWorkspace() {
     if (files.length > 0) handleFiles(files);
   }
 
+  function handleDropzoneClick(event: MouseEvent<HTMLDivElement>) {
+    const target = event.target as HTMLElement;
+    if (target.closest('button, input, select, a')) return;
+    fileInputRef.current?.click();
+  }
+
   function handleSwap() {
     if (fromFormat === 'auto') {
       // Swap uses the detected format when DARI is "Deteksi Otomatis".
       const effective = detectedFormat ?? 'pdf';
       setFromFormat(toFormat);
       setToFormat(effective);
-      showToast(
-        `Format ditukar: ${(SOURCE_LABEL[toFormat] ?? toFormat).toUpperCase()} → ${effective.toUpperCase()}`,
-      );
     } else {
       const previousFrom = fromFormat;
       const previousTo = toFormat;
       setFromFormat(previousTo);
       setToFormat(previousFrom);
-      showToast(`Format ditukar: ${previousTo.toUpperCase()} → ${previousFrom.toUpperCase()}`);
     }
     resetOutput();
   }
@@ -251,20 +274,6 @@ export function KonversiWorkspace() {
   function handleToChange(value: FormatId) {
     setToFormat(value);
     resetOutput();
-  }
-
-  async function handleUseSample() {
-    try {
-      const sample = await createSampleFile(toFormat);
-      applyFile(sample.file);
-      if (sample.format !== 'md' && (SOURCE_FORMATS as string[]).includes(sample.format)) {
-        setFromFormat(sample.format);
-      }
-      showToast('File sampel berhasil dimuat.', 'success');
-    } catch (error) {
-      console.error('Sample file error:', error);
-      showToast('Gagal membuat file sampel. Coba lagi.', 'error');
-    }
   }
 
   async function runClientConversion(): Promise<ConversionOutput> {
@@ -318,7 +327,7 @@ export function KonversiWorkspace() {
     if (!file) throw new ClientConversionError('File belum dipilih.');
     const controller = new AbortController();
     abortRef.current = controller;
-    setLoadingMessage('Mengunggah file ke VPS API (0%)');
+    setLoadingMessage('Mengunggah file ke server (0%)');
     setProgress(5);
 
     const accepted = await convertFile({
@@ -331,10 +340,10 @@ export function KonversiWorkspace() {
       setQueueNote(
         `Server sedang sibuk — antrean: ${accepted.queue.waiting} menunggu, ${accepted.queue.active_jobs}/${accepted.queue.max_jobs} diproses.`,
       );
-      setLoadingMessage('Menunggu antrean di VPS API...');
+      setLoadingMessage('Menunggu antrean di server...');
     } else {
       setQueueNote(null);
-      setLoadingMessage('Memproses via VPS API...');
+      setLoadingMessage('Memproses di server...');
     }
     setProgress(30);
 
@@ -344,10 +353,10 @@ export function KonversiWorkspace() {
       signal: controller.signal,
       onUpdate: (status) => {
         if (status.status === 'queued') {
-          setLoadingMessage('Menunggu antrean di VPS API...');
+          setLoadingMessage('Menunggu antrean di server...');
           setProgress(30);
         } else if (status.status === 'processing') {
-          setLoadingMessage('Memproses via VPS API...');
+          setLoadingMessage('Memproses di server...');
           setProgress(60);
           setQueueNote(null);
         }
@@ -361,7 +370,7 @@ export function KonversiWorkspace() {
       );
     }
 
-    setLoadingMessage('Mengunduh hasil dari VPS API...');
+    setLoadingMessage('Mengunduh hasil dari server...');
     setProgress(90);
     const blob = await downloadJobFile(accepted.jobId, controller.signal);
     setProgress(100);
@@ -409,7 +418,6 @@ export function KonversiWorkspace() {
       setOutputName(baseNameOf(result.filename));
       setProgress(100);
       setOutputState('done');
-      showToast(`Berhasil dikonversi ke .${toFormat.toUpperCase()}!`, 'success');
     } catch (error) {
       console.error('Conversion error:', error);
       setOutputState('idle');
@@ -479,10 +487,6 @@ export function KonversiWorkspace() {
   const isOfficeTarget = toFormat === 'docx' || toFormat === 'xlsx' || toFormat === 'pptx';
   const showOfficeNote = compressEnabled && isOfficeTarget;
 
-  const outputMeta = output
-    ? `${formatSize(output.blob.size)} • Siap diunduh`
-    : '';
-
   return (
     <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
       <div className="text-center max-w-xl mx-auto mb-8 sm:mb-10">
@@ -500,23 +504,29 @@ export function KonversiWorkspace() {
 
       <section className="bg-white dark:bg-surface-dark border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,0.04)] overflow-hidden">
         {/* Top format selector bar */}
-        <div className="px-4 sm:px-6 py-3.5 border-b border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="flex-1 flex items-center gap-2.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 shrink-0">
-              Dari
-            </span>
-            <select
-              id="select-from"
-              value={fromFormat}
-              onChange={(event) => handleFromChange(event.target.value as FormatId)}
-              className="w-full sm:w-56 h-10 sm:h-9 px-3 text-xs sm:text-sm font-medium rounded-xl bg-slate-50 dark:bg-canvas-dark border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-mirai-500/30 focus:border-mirai-500 cursor-pointer"
+        <div className="px-3.5 sm:px-6 py-3.5 border-b border-slate-100 dark:border-slate-800/80 grid grid-cols-[1fr_auto_1fr] items-end sm:items-center gap-2 sm:gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2.5 min-w-0">
+            <label
+              htmlFor="select-from"
+              className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 shrink-0 pl-0.5 sm:pl-0"
             >
-              {SOURCE_FORMATS.map((option) => (
-                <option key={option} value={option}>
-                  {SOURCE_LABEL[option] ?? option}
-                </option>
-              ))}
-            </select>
+              Dari
+            </label>
+            <div className="relative w-full sm:w-52">
+              <select
+                id="select-from"
+                value={fromFormat}
+                onChange={(event) => handleFromChange(event.target.value as FormatId)}
+                className="appearance-none w-full h-10 sm:h-9 pl-3 pr-9 text-xs sm:text-sm font-medium rounded-xl bg-slate-50 dark:bg-canvas-dark border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-mirai-500/30 focus:border-mirai-500 cursor-pointer truncate"
+              >
+                {SOURCE_FORMATS.map((option) => (
+                  <option key={option} value={option}>
+                    {SOURCE_LABEL[option] ?? option}
+                  </option>
+                ))}
+              </select>
+              <SelectChevron />
+            </div>
           </div>
 
           <button
@@ -525,30 +535,36 @@ export function KonversiWorkspace() {
             title="Tukar format"
             aria-label="Tukar format"
             onClick={handleSwap}
-            className="self-center w-10 h-10 sm:w-9 sm:h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-canvas-dark hover:bg-mirai-50 dark:hover:bg-mirai-500/15 hover:border-mirai-200 hover:text-mirai-600 dark:hover:text-mirai-200 text-slate-500 dark:text-slate-400 flex items-center justify-center transition-colors shrink-0"
+            className="self-center w-10 h-10 sm:w-9 sm:h-9 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-canvas-dark hover:bg-mirai-50 dark:hover:bg-mirai-500/15 hover:border-mirai-200 hover:text-mirai-600 dark:hover:text-mirai-200 text-slate-500 dark:text-slate-400 flex items-center justify-center transition-all active:scale-95 shrink-0"
           >
             <ArrowLeftRight className="w-4 h-4" aria-hidden="true" />
           </button>
 
-          <div className="flex-1 flex items-center justify-end gap-2.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 shrink-0">
-              Ke
-            </span>
-            <select
-              id="select-to"
-              value={toFormat}
-              onChange={(event) => handleToChange(event.target.value as FormatId)}
-              className="w-full sm:w-56 h-10 sm:h-9 px-3 text-xs sm:text-sm font-semibold rounded-xl bg-mirai-50 dark:bg-mirai-500/15 border border-mirai-200 dark:border-mirai-500/30 text-mirai-700 dark:text-mirai-200 focus:outline-none focus:ring-2 focus:ring-mirai-500/30 focus:border-mirai-500 cursor-pointer"
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-1 sm:gap-2.5 min-w-0">
+            <label
+              htmlFor="select-to"
+              className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 shrink-0 pl-0.5 sm:pl-0"
             >
-              {TARGET_FORMATS.map((option) => {
-                const disabled = !isSameFormat && !supportedTargets.includes(option);
-                return (
-                  <option key={option} value={option} disabled={disabled}>
-                    {TARGET_LABEL[option] ?? option}
-                  </option>
-                );
-              })}
-            </select>
+              Ke
+            </label>
+            <div className="relative w-full sm:w-52">
+              <select
+                id="select-to"
+                value={toFormat}
+                onChange={(event) => handleToChange(event.target.value as FormatId)}
+                className="appearance-none w-full h-10 sm:h-9 pl-3 pr-9 text-xs sm:text-sm font-semibold rounded-xl bg-mirai-50 dark:bg-mirai-500/15 border border-mirai-200 dark:border-mirai-500/30 text-mirai-700 dark:text-mirai-200 focus:outline-none focus:ring-2 focus:ring-mirai-500/30 focus:border-mirai-500 cursor-pointer truncate"
+              >
+                {TARGET_FORMATS.map((option) => {
+                  const disabled = !isSameFormat && !supportedTargets.includes(option);
+                  return (
+                    <option key={option} value={option} disabled={disabled}>
+                      {TARGET_LABEL[option] ?? option}
+                    </option>
+                  );
+                })}
+              </select>
+              <SelectChevron accent />
+            </div>
           </div>
         </div>
 
@@ -557,12 +573,13 @@ export function KonversiWorkspace() {
           {/* Left: input */}
           <div
             id="dropzone"
+            onClick={handleDropzoneClick}
             onDragEnter={handleDragEnter}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
             className={cn(
-              'p-6 sm:p-8 min-h-[320px] flex flex-col justify-between transition-colors',
+              'p-4 sm:p-7 min-h-[260px] sm:min-h-[340px] flex flex-col justify-between cursor-pointer hover:bg-slate-50/50 dark:hover:bg-slate-800/15 transition-colors',
               isDragging && 'bg-mirai-50/50 dark:bg-mirai-500/10',
             )}
           >
@@ -576,42 +593,21 @@ export function KonversiWorkspace() {
             />
 
             {!file ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-center py-6">
-                <div className="w-12 h-12 rounded-2xl bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200 flex items-center justify-center mb-4">
+              <div className="flex-1 flex flex-col items-center justify-center text-center py-8 px-4 rounded-2xl border-2 border-dashed border-slate-200/90 dark:border-slate-700/80 hover:border-mirai-400 dark:hover:border-mirai-500/70 transition-colors">
+                <div className="w-12 h-12 rounded-2xl bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200 flex items-center justify-center mb-3.5">
                   <UploadCloud className="w-6 h-6" aria-hidden="true" />
                 </div>
                 <p className="text-sm font-bold text-slate-900 dark:text-white mb-1">
                   Pilih atau seret dokumen ke sini
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-                  Mendukung PDF, Word, Excel, PPT, JPG, PNG, WebP &amp; Markdown
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  PDF, Word, Excel, PPT, JPG, PNG &amp; WebP (maks. 50 MB)
                 </p>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-canvas-dark hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors"
-                >
-                  Pilih File
-                </button>
-                <button
-                  id="btn-use-sample"
-                  type="button"
-                  onClick={() => {
-                    void handleUseSample();
-                  }}
-                  className="mt-2 px-3.5 py-2 rounded-xl border border-transparent hover:bg-mirai-50 dark:hover:bg-mirai-500/15 text-xs font-semibold text-mirai-600 dark:text-mirai-200 transition-colors inline-flex items-center gap-1.5"
-                >
-                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                  Coba pakai file sampel
-                </button>
               </div>
             ) : (
               <div className="flex-1 flex flex-col justify-center gap-3 py-2">
-                <p className="text-[11px] text-center text-slate-400 dark:text-slate-500">
-                  Seret file lain ke sini untuk mengganti
-                </p>
-                <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 dark:bg-canvas-dark flex items-center gap-3.5">
-                  <div className="w-12 h-12 rounded-xl bg-mirai-500 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                <div className="p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 dark:bg-canvas-dark flex items-center gap-3">
+                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-mirai-500 text-white font-bold text-xs flex items-center justify-center shrink-0">
                     {extensionOf(file.name).toUpperCase() || 'FILE'}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -631,47 +627,50 @@ export function KonversiWorkspace() {
                     title="Hapus file"
                     aria-label="Hapus file"
                     onClick={() => applyFile(null)}
-                    className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 flex items-center justify-center transition-colors shrink-0"
+                    className="w-9 h-9 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 flex items-center justify-center transition-colors shrink-0"
                   >
                     <Trash2 className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
                 <div className="flex items-center justify-between text-xs px-1">
-                  <span className="text-slate-400 dark:text-slate-500">
-                    Klik area ini untuk ganti file
-                  </span>
                   <span className="inline-flex items-center gap-1.5 font-semibold text-mirai-600 dark:text-mirai-200">
                     <span className="w-1.5 h-1.5 rounded-full bg-mirai-500" />
                     Format: {((detectedFormat ?? extensionOf(file.name)) || 'pdf').toUpperCase()}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="py-1.5 px-2.5 -mr-2 rounded-lg font-semibold text-slate-500 dark:text-slate-400 hover:text-mirai-600 dark:hover:text-mirai-200 hover:bg-mirai-50/70 dark:hover:bg-mirai-500/10 transition-colors"
+                  >
+                    Ganti file
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="mx-auto text-[11px] font-semibold text-mirai-600 dark:text-mirai-200 hover:underline"
-                >
-                  Ganti file
-                </button>
               </div>
             )}
 
             {/* Convert action */}
-            <div className="pt-5">
+            <div className="pt-4 sm:pt-5 space-y-2.5">
               {isSameFormat ? (
-                <p
+                <div
                   id="same-format-warning"
-                  className="text-[11px] font-medium text-amber-600 dark:text-amber-400 text-center mb-2"
+                  role="alert"
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-200/90 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-medium"
                 >
-                  Format asal dan tujuan tidak boleh sama.
-                </p>
+                  <TriangleAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Format asal dan tujuan sama. Pilih format tujuan lain.</span>
+                </div>
               ) : file && !targetSupported ? (
-                <p
+                <div
                   id="unsupported-warning"
-                  className="text-[11px] font-medium text-amber-600 dark:text-amber-400 text-center mb-2"
+                  role="alert"
+                  className="flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-200/90 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-medium"
                 >
-                  Konversi {effectiveSource.toUpperCase()} → {toFormat.toUpperCase()} belum
-                  didukung.
-                </p>
+                  <TriangleAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    Konversi {effectiveSource.toUpperCase()} → {toFormat.toUpperCase()} belum
+                    didukung.
+                  </span>
+                </div>
               ) : null}
               <Button
                 id="btn-convert"
@@ -693,23 +692,23 @@ export function KonversiWorkspace() {
           </div>
 
           {/* Right: output */}
-          <div className="p-6 sm:p-8 min-h-[320px] flex flex-col justify-center bg-slate-50/40 dark:bg-canvas-dark/30">
+          <div className="p-4 sm:p-7 min-h-[240px] sm:min-h-[340px] flex flex-col justify-between bg-slate-50/40 dark:bg-canvas-dark/30">
             {outputState === 'idle' ? (
-              <div id="output-idle" className="flex flex-col items-center justify-center text-center py-6">
-                <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 flex items-center justify-center mb-4">
+              <div id="output-idle" className="flex-1 flex flex-col items-center justify-center text-center py-6">
+                <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 flex items-center justify-center mb-3.5">
                   <FileText className="w-6 h-6" aria-hidden="true" />
                 </div>
                 <p className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-1">
                   Hasil konversi akan muncul di sini
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Pilih format tujuan di kanan atas lalu klik konversi
+                  Pilih format tujuan di atas lalu klik konversi
                 </p>
               </div>
             ) : null}
 
             {outputState === 'loading' ? (
-              <div id="output-loading" className="flex flex-col items-center justify-center text-center py-6">
+              <div id="output-loading" className="flex-1 flex flex-col items-center justify-center text-center py-6">
                 <div className="w-10 h-10 rounded-full border-[3px] border-mirai-100 dark:border-mirai-500/20 border-t-mirai-500 animate-spin mb-4" />
                 <p className="text-sm font-bold text-slate-900 dark:text-white mb-1">
                   Sedang mengonversi dokumen...
@@ -718,7 +717,7 @@ export function KonversiWorkspace() {
                   id="loading-sub"
                   className="text-xs text-slate-500 dark:text-slate-400 mb-4"
                 >
-                  {loadingMessage || 'Memproses...'}
+                  {loadingMessage || 'Memproses dokumen (0%)'}
                 </p>
                 <div className="w-full max-w-xs h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                   <div
@@ -736,128 +735,123 @@ export function KonversiWorkspace() {
             ) : null}
 
             {outputState === 'done' && output ? (
-              <div id="output-done" className="flex flex-col gap-4">
-                <div className="p-4 rounded-2xl border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-500/10 flex items-center gap-3.5">
-                  <div className="w-12 h-12 rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                    {toFormat.toUpperCase()}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
-                      <Badge variant="emerald" size="sm" dot>
-                        Selesai
-                      </Badge>
-                      <span id="out-engine-badge" className="inline-flex">
-                        <Badge
-                          variant={output.engine === 'api' ? 'indigo' : 'slate'}
-                          size="sm"
-                        >
-                          {output.engine === 'api' ? 'VPS API' : 'Client-side'}
-                        </Badge>
-                      </span>
+              <div id="output-done" className="flex-1 flex flex-col justify-between gap-4">
+                <div className="space-y-3.5">
+                  <div className="p-3.5 sm:p-4 rounded-2xl border border-emerald-200/80 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-500/10 flex items-center gap-3">
+                    <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                      {toFormat.toUpperCase()}
                     </div>
-                    <p
-                      id="out-name"
-                      className="text-sm font-bold text-slate-900 dark:text-white truncate"
-                    >
-                      {`${outputName.trim() || baseNameOf(output.filename)}.${toFormat}`}
-                    </p>
-                    <p
-                      id="out-meta"
-                      className="text-xs text-slate-500 dark:text-slate-400"
-                    >
-                      {compressEnabled && compressibleOutput
-                        ? `~${formatSize(compressEstimate)} (Terkompresi) • ${output.summary}`
-                        : outputMeta}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Rename result */}
-                <div>
-                  <label
-                    htmlFor="output-filename-input"
-                    className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5"
-                  >
-                    Nama file hasil
-                  </label>
-                  <FilenameInput
-                    id="output-filename-input"
-                    value={outputName}
-                    onValueChange={setOutputName}
-                    extension={`.${toFormat}`}
-                    placeholder="nama_file_hasil"
-                  />
-                </div>
-
-                {/* Compression toggle (PDF & Office outputs only; gambar/Markdown tidak dikompres) */}
-                {compressibleOutput ? (
-                  <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-canvas-dark space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                        Kompres ukuran file
+                    <div className="min-w-0 flex-1">
+                      <p
+                        id="out-name"
+                        className="text-sm font-bold text-slate-900 dark:text-white truncate"
+                      >
+                        {`${outputName.trim() || baseNameOf(output.filename)}.${toFormat}`}
                       </p>
                       <p
-                        id="compress-estimate"
-                        className="text-[11px] text-slate-400 dark:text-slate-500"
+                        id="out-meta"
+                        className="text-xs font-medium text-emerald-700 dark:text-emerald-300 mt-0.5"
                       >
-                        {compressEnabled
-                          ? `Estimasi ukuran: ~${formatSize(compressEstimate)} (hemat ${COMPRESS_SAVED_PCT[compressLevel]}%)`
-                          : 'Aktifkan untuk memperkecil ukuran hasil'}
+                        {compressEnabled && compressibleOutput
+                          ? `~${formatSize(compressEstimate)} (Terkompresi) • Siap diunduh`
+                          : `${formatSize(output.blob.size)} • Siap diunduh`}
                       </p>
                     </div>
-                    <Toggle
-                      id="toggle-compress"
-                      checked={compressEnabled}
-                      onCheckedChange={setCompressEnabled}
-                      aria-label="Kompres ukuran file"
+                    <span
+                      className="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0"
+                      aria-hidden="true"
+                    >
+                      <Check className="w-4 h-4" strokeWidth={2.4} />
+                    </span>
+                  </div>
+
+                  {/* Rename result */}
+                  <div>
+                    <label
+                      htmlFor="output-filename-input"
+                      className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5"
+                    >
+                      Nama file hasil
+                    </label>
+                    <FilenameInput
+                      id="output-filename-input"
+                      value={outputName}
+                      onValueChange={setOutputName}
+                      extension={`.${toFormat}`}
+                      placeholder="nama_file_hasil"
                     />
                   </div>
 
-                  {compressEnabled ? (
-                    <div
-                      id="compress-options"
-                      className="grid grid-cols-3 gap-1.5 pt-1"
-                    >
-                      {(
-                        [
-                          ['ringan', 'Ringan'],
-                          ['sedang', 'Sedang'],
-                          ['maksimal', 'Maksimal'],
-                        ] as Array<[CompressLevel, string]>
-                      ).map(([level, label]) => {
-                        const active = compressLevel === level;
-                        return (
-                          <button
-                            key={level}
-                            type="button"
-                            data-level={level}
-                            aria-pressed={active}
-                            onClick={() => setCompressLevel(level)}
-                            className={cn(
-                              'py-2 rounded-lg text-[11px] font-semibold border transition-colors',
-                              active
-                                ? 'border-mirai-500 bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200'
-                                : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800',
-                            )}
+                  {/* Compression toggle (PDF & Office outputs only; gambar/Markdown tidak dikompres) */}
+                  {compressibleOutput ? (
+                    <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-canvas-dark space-y-2.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                            Kompres ukuran file
+                          </p>
+                          <p
+                            id="compress-estimate"
+                            className="text-[11px] text-slate-400 dark:text-slate-500 leading-snug mt-0.5"
                           >
-                            {label}
-                          </button>
-                        );
-                      })}
+                            {compressEnabled
+                              ? `Estimasi ukuran: ~${formatSize(compressEstimate)} (hemat ${COMPRESS_SAVED_PCT[compressLevel]}%)`
+                              : 'Aktifkan untuk memperkecil ukuran hasil'}
+                          </p>
+                        </div>
+                        <Toggle
+                          id="toggle-compress"
+                          checked={compressEnabled}
+                          onCheckedChange={setCompressEnabled}
+                          aria-label="Kompres ukuran file"
+                        />
+                      </div>
+
+                      {compressEnabled ? (
+                        <div
+                          id="compress-options"
+                          className="grid grid-cols-3 gap-1.5 pt-1"
+                        >
+                          {(
+                            [
+                              ['ringan', 'Ringan'],
+                              ['sedang', 'Sedang'],
+                              ['maksimal', 'Maksimal'],
+                            ] as Array<[CompressLevel, string]>
+                          ).map(([level, label]) => {
+                            const active = compressLevel === level;
+                            return (
+                              <button
+                                key={level}
+                                type="button"
+                                data-level={level}
+                                aria-pressed={active}
+                                onClick={() => setCompressLevel(level)}
+                                className={cn(
+                                  'h-9 sm:h-8 px-2 rounded-lg text-xs sm:text-[11px] font-semibold border transition-colors',
+                                  active
+                                    ? 'border-mirai-500 bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200'
+                                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800',
+                                )}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : null}
+
+                      {showOfficeNote ? (
+                        <p
+                          id="office-compress-note"
+                          className="text-[11px] text-slate-500 dark:text-slate-400 pt-0.5 leading-relaxed"
+                        >
+                          Hanya mengompres gambar, tata letak &amp; rumus tetap aman.
+                        </p>
+                      ) : null}
                     </div>
                   ) : null}
-
-                  {showOfficeNote ? (
-                    <p
-                      id="office-compress-note"
-                      className="text-[11px] text-slate-500 dark:text-slate-400 pt-0.5 leading-relaxed"
-                    >
-                      Hanya mengompres gambar, tata letak &amp; rumus tetap aman.
-                    </p>
-                  ) : null}
-                  </div>
-                ) : null}
+                </div>
 
                 {/* Download */}
                 <Button

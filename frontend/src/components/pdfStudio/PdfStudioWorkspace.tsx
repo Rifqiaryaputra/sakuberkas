@@ -15,7 +15,6 @@ import {
   Crop as CropIcon,
   Download,
   FileCode2,
-  FileDown,
   FilePlus2,
   FileUp,
   Grid2X2,
@@ -48,10 +47,13 @@ import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
 import {
   ApiTimeoutError,
+  type AiTranslateLanguage,
   compressFile,
   describeApiError,
   downloadJobFile,
   runPdfTool,
+  summarizePdfText,
+  translatePdfText,
   waitForJob,
   type JobStatusResponse,
   type PdfToolOperation,
@@ -62,9 +64,7 @@ import {
   loadPdfSource,
 } from '@/lib/pdfStudio/document';
 import { extractMarkdown } from '@/lib/pdfStudio/markdown';
-import { createSamplePdf } from '@/lib/pdfStudio/sample';
 import { CropModal } from '@/components/pdfStudio/CropModal';
-import { MergeModal } from '@/components/pdfStudio/MergeModal';
 import { PageThumbnail } from '@/components/pdfStudio/PageThumbnail';
 import { SignModal } from '@/components/pdfStudio/SignModal';
 import type {
@@ -153,35 +153,42 @@ function sanitizeOutputName(value: string): string {
   return value.trim().replace(/\.pdf$/i, '') || 'dokumen_hasil';
 }
 
-function parsePageRange(value: string, maxPages: number): number[] | null {
-  const indices = new Set<number>();
-  const parts = value.split(',');
+function parseSplitGroups(
+  value: string,
+  maxPages: number,
+): { groups: number[][]; error: string | null } {
+  const error = `Rentang split tidak valid (maksimal halaman ${maxPages})`;
+  const parts = value
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return { groups: [], error: null };
 
-  for (const rawPart of parts) {
-    const part = rawPart.trim();
-    if (!part) continue;
-
+  const groups: number[][] = [];
+  for (const part of parts) {
+    let indices: number[] = [];
     if (part.includes('-')) {
-      const [startRaw, endRaw] = part.split('-');
-      const start = Number.parseInt(startRaw, 10);
-      const end = Number.parseInt(endRaw, 10);
-      if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
+      const pieces = part.split('-');
+      if (pieces.length !== 2) return { groups: [], error };
+      const start = Number.parseInt(pieces[0].trim(), 10);
+      const end = Number.parseInt(pieces[1].trim(), 10);
+      if (!Number.isFinite(start) || !Number.isFinite(end)) {
+        return { groups: [], error };
+      }
       const from = Math.min(start, end);
       const to = Math.max(start, end);
-      for (let page = Math.max(1, from); page <= Math.min(maxPages, to); page += 1) {
-        indices.add(page - 1);
+      if (from < 1 || to > maxPages) return { groups: [], error };
+      for (let page = from; page <= to; page += 1) indices.push(page - 1);
+    } else {
+      const page = Number.parseInt(part, 10);
+      if (!Number.isFinite(page) || page < 1 || page > maxPages) {
+        return { groups: [], error };
       }
-      continue;
+      indices = [page - 1];
     }
-
-    const page = Number.parseInt(part, 10);
-    if (Number.isFinite(page) && page >= 1 && page <= maxPages) {
-      indices.add(page - 1);
-    }
+    groups.push(indices);
   }
-
-  if (indices.size === 0) return null;
-  return Array.from(indices).sort((a, b) => a - b);
+  return { groups, error: null };
 }
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -227,20 +234,29 @@ export function PdfStudioWorkspace() {
   const [exportName, setExportName] = useState('');
   const [isLoadingDoc, setIsLoadingDoc] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [isExtracting, setIsExtracting] = useState(false);
-  const [isSplitting, setIsSplitting] = useState(false);
   const [isMerging, setIsMerging] = useState(false);
   const [isMarkdownBusy, setIsMarkdownBusy] = useState(false);
   const [markdownResult, setMarkdownResult] = useState<{
     content: string;
     filename: string;
   } | null>(null);
+  const [splitError, setSplitError] = useState('');
+  const [splitDownloadList, setSplitDownloadList] = useState<
+    Array<{ filename: string; bytes: Uint8Array; label: string }>
+  >([]);
+  const [aiAction, setAiAction] = useState<'summary' | 'translate' | null>(null);
+  const [aiError, setAiError] = useState('');
+  const [aiTranslateLang, setAiTranslateLang] =
+    useState<AiTranslateLanguage>('English');
+  const [aiResult, setAiResult] = useState<{
+    kind: 'summary' | 'translate';
+    content: string;
+    filename: string;
+    label: string;
+  } | null>(null);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [mergeModalOpen, setMergeModalOpen] = useState(false);
-  const [mergeDefaultPosition, setMergeDefaultPosition] =
-    useState<InsertPosition>('end');
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [signModalOpen, setSignModalOpen] = useState(false);
 
@@ -260,6 +276,7 @@ export function PdfStudioWorkspace() {
   const optimizeAbortRef = useRef<AbortController | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const insertInputRef = useRef<HTMLInputElement>(null);
   const [sourcesMap, setSourcesMap] = useState<Map<string, PdfSource>>(
     () => new Map(),
   );
@@ -293,10 +310,26 @@ export function PdfStudioWorkspace() {
 
   const baseName = getBaseName(activeFileName) || 'dokumen';
   const compressEstimate = fileBytes * COMPRESS_RATIOS[compressLevel];
+  const signPreviewPage =
+    pages.find((page) => page.selected) || pages[pages.length - 1] || null;
   const signPreviewTitle =
-    pages.find((page) => page.selected)?.title ||
-    pages[pages.length - 1]?.title ||
-    'Pratinjau Penempatan';
+    signPreviewPage?.title || 'Pratinjau Penempatan';
+  const splitPreview = useMemo(
+    () =>
+      splitRange.trim() && pages.length > 0
+        ? parseSplitGroups(splitRange, pages.length)
+        : null,
+    [splitRange, pages.length],
+  );
+  const isSplitMode = Boolean(splitRange.trim());
+  const splitFileCount =
+    splitPreview && !splitPreview.error ? splitPreview.groups.length : 0;
+
+  useEffect(() => {
+    if (insertPosition === 'after-selected' && selectedCount === 0) {
+      setInsertPosition('end');
+    }
+  }, [insertPosition, selectedCount]);
 
   function nextSourceId(): string {
     sourceCounterRef.current += 1;
@@ -360,8 +393,13 @@ export function PdfStudioWorkspace() {
       pageNumTo: nextPages.length,
     }));
     setSplitRange('');
+    setSplitError('');
     setSplitStatus('');
+    setSplitDownloadList([]);
+    setInsertPosition('end');
     setMarkdownResult(null);
+    setAiResult(null);
+    setAiError('');
     setActiveTab('organize');
   }
 
@@ -380,8 +418,13 @@ export function PdfStudioWorkspace() {
     setExportName(`${getBaseName(filename)}_edited`);
     setOptimizeResult(null);
     setSplitRange('');
+    setSplitError('');
     setSplitStatus('');
+    setSplitDownloadList([]);
+    setInsertPosition('end');
     setMarkdownResult(null);
+    setAiResult(null);
+    setAiError('');
     setActiveTab('organize');
   }
 
@@ -420,26 +463,6 @@ export function PdfStudioWorkspace() {
           'error',
         );
       }
-    } finally {
-      setIsLoadingDoc(false);
-    }
-  }
-
-  async function handleLoadSample() {
-    if (isLoadingDoc) return;
-    setIsLoadingDoc(true);
-    try {
-      const bytes = await createSamplePdf();
-      const source = await loadPdfSource(
-        bytes,
-        nextSourceId(),
-        'Contoh_Dokumen_Sampel.pdf',
-      );
-      applyLoadedSource(source, bytes.byteLength, source.name);
-      showToast('PDF sampel berhasil dimuat', 'success');
-    } catch (error) {
-      console.error('Sample PDF error:', error);
-      showToast('Gagal membuat PDF sampel. Coba lagi.', 'error');
     } finally {
       setIsLoadingDoc(false);
     }
@@ -502,31 +525,42 @@ export function PdfStudioWorkspace() {
     return true;
   }
 
-  async function handleMergeFiles(files: File[], position: InsertPosition) {
+  async function handleMergeFiles(inputFiles: File[], position: InsertPosition) {
     if (isMerging) return;
-    if (!hasActiveFile || isProtected) {
-      showToast('Unggah PDF aktif terlebih dahulu sebelum menggabungkan.', 'error');
+    if (isProtected) {
+      showToast('PDF terkunci password. Unlock dulu sebelum menyisipkan file.', 'error');
       return;
     }
-    if (files.length === 0) return;
-    if (
-      position === 'after-selected' &&
-      !pagesRef.current.some((page) => page.selected)
-    ) {
-      showToast(
-        'Pilih 1 halaman dulu jika ingin menyisipkan setelah halaman terpilih',
-        'error',
-      );
+    let files = inputFiles.filter((file) => file && isPdfFile(file));
+    if (files.length === 0) {
+      showToast('Pilih file PDF (.pdf) yang valid.', 'error');
       return;
     }
 
     setIsMerging(true);
     try {
+      if (!pagesRef.current.length) {
+        const first = files[0];
+        await handleActiveUpload([first]);
+        files = files.slice(1);
+        if (files.length === 0) return;
+      }
+      if (
+        position === 'after-selected' &&
+        !pagesRef.current.some((page) => page.selected)
+      ) {
+        showToast(
+          'Pilih 1 halaman dulu jika ingin menyisipkan setelah halaman terpilih',
+          'error',
+        );
+        return;
+      }
+
       const loaded: PdfSource[] = [];
       let skipped = 0;
 
       for (const file of files) {
-        if (!isPdfFile(file) || file.size > MAX_FILE_BYTES) {
+        if (file.size > MAX_FILE_BYTES) {
           skipped += 1;
           continue;
         }
@@ -537,21 +571,20 @@ export function PdfStudioWorkspace() {
           loaded.push(source);
         } catch (error) {
           if (!(error instanceof PdfPasswordError)) {
-            console.error('Merge file load error:', error);
+            console.error('Insert file load error:', error);
           }
           skipped += 1;
         }
       }
 
       if (loaded.length === 0) {
-        showToast('Tidak ada file PDF valid yang bisa disisipkan.', 'error');
+        if (skipped > 0) {
+          showToast('Tidak ada file PDF valid yang bisa disisipkan.', 'error');
+        }
         return;
       }
 
-      const committed = commitMergedSources(loaded, position);
-      if (committed) {
-        setMergeModalOpen(false);
-      }
+      commitMergedSources(loaded, position);
       if (skipped > 0) {
         showToast(`${skipped} file dilewati karena terkunci atau tidak valid.`, 'error');
       }
@@ -560,40 +593,10 @@ export function PdfStudioWorkspace() {
     }
   }
 
-  async function handleInsertSample(position: InsertPosition) {
-    if (isMerging) return;
-    if (!hasActiveFile || isProtected) {
-      showToast('Unggah PDF aktif terlebih dahulu sebelum menggabungkan.', 'error');
-      return;
-    }
-    if (
-      position === 'after-selected' &&
-      !pagesRef.current.some((page) => page.selected)
-    ) {
-      showToast(
-        'Pilih 1 halaman dulu jika ingin menyisipkan setelah halaman terpilih',
-        'error',
-      );
-      return;
-    }
-
-    setIsMerging(true);
-    try {
-      const bytes = await createSamplePdf();
-      const source = await loadPdfSource(
-        bytes,
-        nextSourceId(),
-        'Lampiran_Sampel.pdf',
-      );
-      if (commitMergedSources([source], position)) {
-        setMergeModalOpen(false);
-      }
-    } catch (error) {
-      console.error('Sample insert error:', error);
-      showToast('Gagal menambahkan halaman sampel. Coba lagi.', 'error');
-    } finally {
-      setIsMerging(false);
-    }
+  function handleInsertInputChange(event: ChangeEvent<HTMLInputElement>) {
+    const files = event.target.files ? Array.from(event.target.files) : [];
+    event.target.value = '';
+    if (files.length > 0) void handleMergeFiles(files, insertPosition);
   }
 
   function handleToggleSelect(id: string) {
@@ -623,12 +626,6 @@ export function PdfStudioWorkspace() {
           : { ...page, rotation: (page.rotation + 90) % 360 },
       ),
     );
-    showToast(
-      hasSelection
-        ? `${selectedCount} halaman diputar 90°`
-        : 'Semua halaman diputar 90°',
-      'success',
-    );
   }
 
   function handleToggleLandscape() {
@@ -648,10 +645,6 @@ export function PdfStudioWorkspace() {
         page.selected ? { ...page, landscape: !page.landscape } : page,
       ),
     );
-    showToast(
-      `Orientasi kertas diubah pada ${selectedCount} halaman (isi tetap vertikal)`,
-      'success',
-    );
   }
 
   function handleDeleteClick() {
@@ -663,26 +656,45 @@ export function PdfStudioWorkspace() {
       showToast('Pilih halaman yang ingin dihapus terlebih dahulu', 'error');
       return;
     }
-    if (selectedCount >= pages.length) {
-      showToast('Minimal harus tersisa 1 halaman di dalam dokumen', 'error');
-      return;
-    }
     setDeleteModalOpen(true);
   }
 
   function executeDeleteSelected() {
-    const before = pages.length;
     const nextPages = pages.filter((page) => !page.selected);
+    if (nextPages.length === 0) {
+      destroyAllSources();
+      activeFileBytesRef.current = null;
+      pagesRef.current = [];
+      setPages([]);
+      setActiveFileName('');
+      setFileBytes(0);
+      setIsProtected(false);
+      setExportName('');
+      setOverlay(createInitialOverlay());
+      setInsertPosition('end');
+      setSplitRange('');
+      setSplitError('');
+      setSplitStatus('');
+      setSplitDownloadList([]);
+      setMarkdownResult(null);
+      setAiResult(null);
+      setAiError('');
+      setOptimizeResult(null);
+      setOptimizeQueueNote(null);
+      setDeleteModalOpen(false);
+      showToast('Semua halaman dihapus. Silakan pilih file PDF baru.', 'info');
+      return;
+    }
     pagesRef.current = nextPages;
     setPages(nextPages);
     setOverlay((previous) => ({
       ...previous,
       pageNumFrom: Math.max(1, Math.min(previous.pageNumFrom, nextPages.length)),
-      pageNumTo: nextPages.length,
+      pageNumTo: Math.min(previous.pageNumTo, nextPages.length),
     }));
     setMarkdownResult(null);
+    setAiResult(null);
     setDeleteModalOpen(false);
-    showToast(`${before - nextPages.length} halaman berhasil dihapus`, 'success');
   }
 
   function handleMovePage(index: number, direction: -1 | 1) {
@@ -694,7 +706,6 @@ export function PdfStudioWorkspace() {
     pagesRef.current = nextPages;
     setPages(nextPages);
     setMarkdownResult(null);
-    showToast(`Halaman dipindahkan ke posisi ${targetIndex + 1}`, 'info');
   }
 
   function handleDragStart(event: DragEvent<HTMLDivElement>, index: number) {
@@ -746,7 +757,6 @@ export function PdfStudioWorkspace() {
     pagesRef.current = nextPages;
     setPages(nextPages);
     setMarkdownResult(null);
-    showToast(`Halaman dipindahkan ke posisi ${targetIndex + 1}`, 'success');
   }
 
   function handleDragEnd() {
@@ -754,72 +764,100 @@ export function PdfStudioWorkspace() {
     setDragOverIndex(null);
   }
 
-  async function handleExtractSelected() {
-    if (selectedCount === 0) {
-      showToast('Pilih halaman yang ingin diekstrak terlebih dahulu', 'error');
+  function handleSplitInputChange(value: string) {
+    setSplitRange(value);
+    setSplitStatus('');
+    if (!value.trim()) {
+      setSplitError('');
       return;
     }
-    if (isExtracting) return;
-    const subset = pages.filter((page) => page.selected);
-    setIsExtracting(true);
-    try {
-      const bytes = await buildEditedPdf({
-        pages: subset,
-        sources: sourcesRef.current,
-        overlay,
-      });
-      downloadBytes(bytes, `${baseName}_ekstrak.pdf`);
-      showToast(`${subset.length} halaman berhasil diekstrak`, 'success');
-    } catch (error) {
-      console.error('Extract PDF error:', error);
-      showToast('Gagal mengekstrak halaman PDF. Coba lagi.', 'error');
-    } finally {
-      setIsExtracting(false);
+    if (pages.length === 0) {
+      setSplitError('');
+      return;
     }
+    const parsed = parseSplitGroups(value, pages.length);
+    setSplitError(parsed.error ?? '');
   }
 
-  async function handleSplitRange() {
+  async function extractTextFromLoadedPages(targetPages: PageItem[]): Promise<string> {
+    const blocks: string[] = [];
+    for (let index = 0; index < targetPages.length; index += 1) {
+      const page = targetPages[index];
+      const source = sourcesRef.current.get(page.sourceId);
+      if (!source) continue;
+      try {
+        const pdfPage = await source.pdfjsDoc.getPage(page.sourceIndex + 1);
+        const content = await pdfPage.getTextContent();
+        const text = content.items
+          .map((item) => ('str' in item ? item.str : ''))
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        blocks.push(`[Halaman ${index + 1}]\n${text}`);
+      } catch (error) {
+        console.error('Text extraction error on page:', error);
+      }
+    }
+    return blocks.join('\n\n').slice(0, 18000);
+  }
+
+  async function runAi(action: 'summary' | 'translate') {
     if (!hasPages) {
       showToast('Unggah PDF terlebih dahulu.', 'error');
       return;
     }
-    if (isSplitting) return;
-    const trimmed = splitRange.trim();
-    if (!trimmed) {
-      showToast('Masukkan rentang halaman, misal: 1-3, 5', 'error');
-      return;
-    }
-    const indices = parsePageRange(trimmed, pages.length);
-    if (!indices) {
-      showToast(`Rentang tidak valid (maksimal halaman ${pages.length})`, 'error');
-      return;
-    }
-
-    const subset = indices.map((index) => pages[index]);
-    setPages((previous) =>
-      previous.map((page, index) => ({
-        ...page,
-        selected: indices.includes(index),
-      })),
-    );
-    setIsSplitting(true);
+    if (aiAction) return;
+    setAiAction(action);
+    setAiError('');
+    setAiResult(null);
     try {
-      const bytes = await buildEditedPdf({
-        pages: subset,
-        sources: sourcesRef.current,
-        overlay,
-      });
-      downloadBytes(bytes, `${baseName}_split.pdf`);
-      setSplitStatus(
-        `✓ ${indices.length} halaman (${trimmed}) berhasil dipisah dan diunduh.`,
-      );
-      showToast(`Split diterapkan pada rentang: ${trimmed}`, 'success');
+      const text = await extractTextFromLoadedPages(pages);
+      if (!text.trim()) {
+        setAiError(
+          'Teks PDF tidak bisa dibaca (mungkin hasil scan). Coba OCR dulu di tab Optimasi & Keamanan.',
+        );
+        return;
+      }
+      if (action === 'summary') {
+        const response = await summarizePdfText({ text });
+        setAiResult({
+          kind: 'summary',
+          content: response.result,
+          filename: `${baseName}_ringkasan.md`,
+          label: 'AI Summarizer',
+        });
+      } else {
+        const response = await translatePdfText({
+          text,
+          targetLang: aiTranslateLang,
+        });
+        setAiResult({
+          kind: 'translate',
+          content: response.result,
+          filename: `${baseName}_${aiTranslateLang.toLowerCase().replace(/\s+/g, '_')}.md`,
+          label: `Translate PDF (${aiTranslateLang})`,
+        });
+      }
     } catch (error) {
-      console.error('Split PDF error:', error);
-      showToast('Gagal memisah halaman PDF. Coba lagi.', 'error');
+      console.error('PDF AI error:', error);
+      const message =
+        error instanceof Error && 'status' in error
+          ? describeApiError(error)
+          : error instanceof Error
+            ? error.message
+            : 'Fitur AI gagal diproses. Coba lagi.';
+      setAiError(message);
     } finally {
-      setIsSplitting(false);
+      setAiAction(null);
     }
+  }
+
+  function handleDownloadAiResult() {
+    if (!aiResult) return;
+    downloadBlob(
+      new Blob([aiResult.content], { type: 'text/markdown;charset=utf-8' }),
+      aiResult.filename,
+    );
   }
 
   function updateOverlay(patch: Partial<OverlaySettings>) {
@@ -845,18 +883,12 @@ export function PdfStudioWorkspace() {
       ),
     );
     setCropModalOpen(false);
-    const count = applyAll ? pages.length : selectedCount;
-    showToast(
-      crop ? `Crop diterapkan pada ${count} halaman` : 'Area crop dibersihkan',
-      'success',
-    );
   }
 
   function handleResetCropAll() {
     setPages((previous) =>
       previous.map((page) => ({ ...page, crop: null })),
     );
-    showToast('Crop margin direset', 'success');
   }
 
   function handleApplySignature(
@@ -886,10 +918,6 @@ export function PdfStudioWorkspace() {
       ),
     );
     setSignModalOpen(false);
-    showToast(
-      `Tanda tangan ditempel pada ${targetIndices.size} halaman`,
-      'success',
-    );
   }
 
   function handleRemoveSignatures() {
@@ -897,7 +925,6 @@ export function PdfStudioWorkspace() {
       previous.map((page) => ({ ...page, signature: null })),
     );
     setSignModalOpen(false);
-    showToast('Semua tanda tangan dihapus dari pratinjau', 'info');
   }
 
   async function handleMarkdown() {
@@ -917,7 +944,6 @@ export function PdfStudioWorkspace() {
         content,
         filename: `${baseName}.md`,
       });
-      showToast('Teks PDF berhasil diekstrak ke Markdown', 'success');
     } catch (error) {
       console.error('Markdown extraction error:', error);
       showToast('Gagal mengekstrak teks PDF ke Markdown.', 'error');
@@ -929,7 +955,6 @@ export function PdfStudioWorkspace() {
   function handleDownloadMarkdown() {
     if (!markdownResult) return;
     downloadText(markdownResult.content, markdownResult.filename);
-    showToast(`File ${markdownResult.filename} berhasil diunduh`, 'success');
   }
 
   async function handleExport() {
@@ -939,31 +964,85 @@ export function PdfStudioWorkspace() {
     }
     if (isExporting) return;
     const finalName = sanitizeOutputName(exportName);
+    const trimmed = splitRange.trim();
+    let groups: number[][] | null = null;
+    if (trimmed) {
+      const parsed = parseSplitGroups(trimmed, pages.length);
+      if (parsed.error || parsed.groups.length === 0) {
+        const message =
+          parsed.error ?? `Rentang split tidak valid (maksimal halaman ${pages.length})`;
+        setSplitError(message);
+        showToast(message, 'error');
+        return;
+      }
+      groups = parsed.groups;
+    }
+
     setExportName(finalName);
     setIsExporting(true);
+    setSplitError('');
     try {
-      const bytes = await buildEditedPdf({
-        pages,
-        sources: sourcesRef.current,
-        overlay,
-      });
-      downloadBytes(bytes, `${finalName}.pdf`);
-      showToast(`PDF ${finalName}.pdf berhasil diunduh!`, 'success');
+      if (groups) {
+        const items: Array<{ filename: string; bytes: Uint8Array; label: string }> = [];
+        for (let groupIndex = 0; groupIndex < groups.length; groupIndex += 1) {
+          const subset = groups[groupIndex].map((pageIndex) => pages[pageIndex]);
+          const bytes = await buildEditedPdf({
+            pages: subset,
+            sources: sourcesRef.current,
+            overlay,
+          });
+          const filename =
+            groups.length === 1
+              ? `${finalName}_split.pdf`
+              : `${finalName}_split_${groupIndex + 1}.pdf`;
+          items.push({
+            filename,
+            bytes,
+            label: `File ${groupIndex + 1} — ${subset.length} halaman`,
+          });
+        }
+        setSplitDownloadList(items);
+        const selectedIndices = new Set(groups.flat());
+        setPages((previous) =>
+          previous.map((page, index) => ({
+            ...page,
+            selected: selectedIndices.has(index),
+          })),
+        );
+        setSplitStatus(
+          groups.length === 1
+            ? `${items[0].label} berhasil dipisah dan diunduh.`
+            : `${groups.length} file PDF split siap diunduh.`,
+        );
+        for (let index = 0; index < items.length; index += 1) {
+          if (index > 0) {
+            await new Promise((resolve) => window.setTimeout(resolve, 450));
+          }
+          downloadBytes(items[index].bytes, items[index].filename);
+        }
+        showToast(
+          groups.length === 1
+            ? `File split ${items[0].filename} berhasil diunduh.`
+            : `${groups.length} file split berhasil diunduh.`,
+          'success',
+        );
+      } else {
+        const bytes = await buildEditedPdf({
+          pages,
+          sources: sourcesRef.current,
+          overlay,
+        });
+        downloadBytes(bytes, `${finalName}.pdf`);
+        setSplitDownloadList([]);
+        setSplitStatus('');
+        showToast(`PDF ${finalName}.pdf berhasil diunduh!`, 'success');
+      }
     } catch (error) {
       console.error('PDF export error:', error);
       showToast('Gagal memproses PDF. Coba lagi.', 'error');
     } finally {
       setIsExporting(false);
     }
-  }
-
-  function openMergeModal(position: InsertPosition = insertPosition) {
-    if (!hasActiveFile || isProtected) {
-      showToast('Unggah PDF aktif terlebih dahulu sebelum menggabungkan.', 'error');
-      return;
-    }
-    setMergeDefaultPosition(position);
-    setMergeModalOpen(true);
   }
 
   function openCropModal() {
@@ -1225,6 +1304,15 @@ export function PdfStudioWorkspace() {
           className="hidden"
           onChange={handleTopUploadChange}
         />
+        <input
+          ref={insertInputRef}
+          id="pdf-insert-input"
+          type="file"
+          accept=".pdf,application/pdf"
+          multiple
+          className="hidden"
+          onChange={handleInsertInputChange}
+        />
 
         <div className="px-4 sm:px-6 py-3.5 border-b border-slate-100 dark:border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -1258,24 +1346,6 @@ export function PdfStudioWorkspace() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <Button
-              type="button"
-              id="pdf-upload-button"
-              variant="subtle"
-              size="md"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isLoadingDoc}
-              className="w-full sm:w-auto"
-            >
-              {isLoadingDoc ? (
-                <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-              <span className="truncate">Upload / Ganti PDF</span>
-            </Button>
-          </div>
         </div>
 
         <div className="px-3 sm:px-6 pt-1.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1 overflow-x-auto no-scrollbar">
@@ -1358,19 +1428,7 @@ export function PdfStudioWorkspace() {
                   title="Pilih File PDF"
                   description="Klik atau seret file PDF ke sini (maks. 50 MB)"
                   className="w-full py-9"
-                >
-                  <Button
-                    type="button"
-                    variant="subtle"
-                    size="sm"
-                    onClick={() => {
-                      void handleLoadSample();
-                    }}
-                  >
-                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                    Coba pakai PDF sampel
-                  </Button>
-                </Dropzone>
+                />
               </div>
             ) : (
               <>
@@ -1495,63 +1553,45 @@ export function PdfStudioWorkspace() {
                         Merge
                       </Badge>
                     </div>
-                    <Select
-                      id="insert-position-select"
-                      value={insertPosition}
-                      onChange={(event) =>
-                        setInsertPosition(event.target.value as InsertPosition)
-                      }
-                      className="h-10 sm:h-9 text-xs"
-                    >
-                      <option value="end">Di akhir dokumen</option>
-                      <option value="start">Di awal dokumen</option>
-                      <option value="after-selected">
-                        Setelah halaman yang dipilih
-                      </option>
-                    </Select>
+                    {hasPages ? (
+                      <Select
+                        id="insert-position-select"
+                        value={insertPosition}
+                        onChange={(event) =>
+                          setInsertPosition(event.target.value as InsertPosition)
+                        }
+                        className="h-10 sm:h-9 text-xs"
+                      >
+                        <option value="end">Di akhir dokumen</option>
+                        <option value="start">Di awal dokumen</option>
+                        <option value="after-selected" disabled={selectedCount === 0}>
+                          {selectedCount === 0
+                            ? 'Setelah halaman yang dipilih (pilih halaman dulu)'
+                            : 'Setelah halaman yang dipilih'}
+                        </option>
+                      </Select>
+                    ) : null}
                     <Button
                       type="button"
                       id="btn-open-merge"
                       variant="subtle"
                       size="md"
                       className="w-full"
-                      onClick={() => openMergeModal(insertPosition)}
+                      disabled={isMerging}
+                      onClick={() => insertInputRef.current?.click()}
                     >
-                      <FilePlus2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      + Tambah / Sisipkan File PDF
+                      {isMerging ? (
+                        <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <FilePlus2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                      {hasPages
+                        ? '+ Tambah / Sisipkan File PDF'
+                        : '+ Upload File PDF'}
                     </Button>
                   </div>
 
                   <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-canvas-dark space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                        Ekstrak Halaman
-                      </span>
-                      <span className="text-[10px] text-slate-400">
-                        Simpan pilihan saja
-                      </span>
-                    </div>
-                    <Button
-                      type="button"
-                      id="btn-extract"
-                      variant="outline"
-                      size="md"
-                      className="w-full"
-                      disabled={isExtracting}
-                      onClick={() => {
-                        void handleExtractSelected();
-                      }}
-                    >
-                      {isExtracting ? (
-                        <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                      ) : (
-                        <FileDown className="w-3.5 h-3.5" aria-hidden="true" />
-                      )}
-                      Ekstrak Halaman Terpilih
-                    </Button>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-canvas-dark space-y-2.5">
                     <label
                       htmlFor="split-range-input"
                       className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
@@ -1563,27 +1603,23 @@ export function PdfStudioWorkspace() {
                       type="text"
                       placeholder="Contoh: 1-3, 5"
                       value={splitRange}
-                      onChange={(event) => setSplitRange(event.target.value)}
+                      disabled={!hasPages}
+                      onChange={(event) => handleSplitInputChange(event.target.value)}
                       className="h-10 sm:h-9 text-xs"
                     />
-                    <Button
-                      type="button"
-                      id="btn-split"
-                      variant="outline"
-                      size="md"
-                      className="w-full"
-                      disabled={isSplitting}
-                      onClick={() => {
-                        void handleSplitRange();
-                      }}
-                    >
-                      {isSplitting ? (
-                        <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-                      ) : (
-                        <ArrowLeftRight className="w-3.5 h-3.5" aria-hidden="true" />
-                      )}
-                      Split &amp; Unduh Rentang
-                    </Button>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Pisahkan beberapa rentang dengan koma, misal 1-3, 5. Hasil
+                      diunduh lewat tombol di kanan bawah.
+                    </p>
+                    {splitError ? (
+                      <p
+                        id="split-error-text"
+                        role="alert"
+                        className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] font-medium text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+                      >
+                        {splitError}
+                      </p>
+                    ) : null}
                     {splitStatus ? (
                       <p
                         id="split-status-text"
@@ -1592,6 +1628,28 @@ export function PdfStudioWorkspace() {
                       >
                         {splitStatus}
                       </p>
+                    ) : null}
+                    {splitDownloadList.length > 0 ? (
+                      <div id="split-download-list" className="space-y-1.5">
+                        {splitDownloadList.map((item) => (
+                          <button
+                            key={item.filename}
+                            type="button"
+                            onClick={() => downloadBytes(item.bytes, item.filename)}
+                            className="w-full flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark px-2.5 py-2 text-left hover:border-mirai-300 transition-colors"
+                          >
+                            <span className="min-w-0">
+                              <span className="block truncate text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                {item.filename}
+                              </span>
+                              <span className="block text-[10px] text-slate-400">
+                                {item.label}
+                              </span>
+                            </span>
+                            <Download className="w-3.5 h-3.5 text-mirai-500 shrink-0" aria-hidden="true" />
+                          </button>
+                        ))}
+                      </div>
                     ) : null}
                   </div>
                 </div>
@@ -2111,39 +2169,78 @@ export function PdfStudioWorkspace() {
                   <div className="space-y-2.5">
                     <button
                       type="button"
-                      disabled
-                      className="w-full p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/40 dark:bg-canvas-dark/60 opacity-75 text-left flex items-center justify-between gap-3 cursor-not-allowed"
+                      id="btn-ai-summary"
+                      onClick={() => {
+                        void runAi('summary');
+                      }}
+                      disabled={!hasPages || aiAction !== null}
+                      className="w-full p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-canvas-dark hover:border-mirai-400 disabled:opacity-60 disabled:cursor-not-allowed text-left flex items-center justify-between gap-3 transition-colors"
                     >
-                      <span>
-                        <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                          AI Summarizer
-                        </span>
-                        <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-                          Rangkum poin penting PDF
+                      <span className="flex items-center gap-2.5">
+                        {aiAction === 'summary' ? (
+                          <LoaderCircle className="w-4 h-4 animate-spin text-mirai-500 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <Sparkles className="w-4 h-4 text-mirai-500 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>
+                          <span className="block text-xs font-bold text-slate-900 dark:text-white">
+                            {aiAction === 'summary' ? 'Merangkum...' : 'AI Summarizer'}
+                          </span>
+                          <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                            Rangkum poin penting PDF
+                          </span>
                         </span>
                       </span>
-                      <Badge variant="amber" size="sm" className="shrink-0">
-                        Coming Soon
+                      <Badge variant="emerald" size="sm" className="shrink-0">
+                        Gemini
                       </Badge>
                     </button>
 
-                    <button
-                      type="button"
-                      disabled
-                      className="w-full p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/40 dark:bg-canvas-dark/60 opacity-75 text-left flex items-center justify-between gap-3 cursor-not-allowed"
-                    >
-                      <span>
-                        <span className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                    <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-canvas-dark space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">
                           Translate PDF
                         </span>
-                        <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-                          Terjemahkan tanpa ubah layout
-                        </span>
-                      </span>
-                      <Badge variant="amber" size="sm" className="shrink-0">
-                        Coming Soon
-                      </Badge>
-                    </button>
+                        <Badge variant="emerald" size="sm">
+                          Gemini
+                        </Badge>
+                      </div>
+                      <Select
+                        id="ai-translate-lang"
+                        value={aiTranslateLang}
+                        onChange={(event) =>
+                          setAiTranslateLang(event.target.value as AiTranslateLanguage)
+                        }
+                        disabled={aiAction !== null}
+                        className="h-10 sm:h-9 text-xs"
+                        aria-label="Bahasa target terjemahan"
+                      >
+                        <option value="Bahasa Indonesia">Bahasa Indonesia</option>
+                        <option value="English">English</option>
+                        <option value="Japanese">Japanese</option>
+                        <option value="Arabic">Arabic</option>
+                      </Select>
+                      <Button
+                        type="button"
+                        id="btn-ai-translate"
+                        variant="outline"
+                        size="md"
+                        className="w-full"
+                        disabled={!hasPages || aiAction !== null}
+                        onClick={() => {
+                          void runAi('translate');
+                        }}
+                      >
+                        {aiAction === 'translate' ? (
+                          <LoaderCircle className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Sparkles className="w-3.5 h-3.5 text-mirai-500" aria-hidden="true" />
+                        )}
+                        {aiAction === 'translate'
+                          ? 'Menerjemahkan...'
+                          : `Terjemahkan ke ${aiTranslateLang}`}
+                      </Button>
+                    </div>
 
                     <button
                       type="button"
@@ -2174,6 +2271,46 @@ export function PdfStudioWorkspace() {
                       </Badge>
                     </button>
                   </div>
+
+                  {aiError ? (
+                    <p
+                      id="ai-error-text"
+                      role="alert"
+                      className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-medium text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+                    >
+                      {aiError}
+                    </p>
+                  ) : null}
+
+                  {aiResult ? (
+                    <div
+                      id="ai-result-box"
+                      className="p-3.5 rounded-xl border border-mirai-200 dark:border-mirai-500/30 bg-mirai-50/60 dark:bg-mirai-500/10 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="text-xs text-slate-800 dark:text-slate-100">
+                          {aiResult.label}
+                        </strong>
+                        <Badge variant="emerald" size="sm">
+                          Siap
+                        </Badge>
+                      </div>
+                      <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-white/70 dark:bg-canvas-dark/70 border border-mirai-100 dark:border-mirai-500/20 p-2.5 text-[11px] leading-relaxed text-slate-700 dark:text-slate-200 font-sans">
+                        {aiResult.content}
+                      </pre>
+                      <Button
+                        type="button"
+                        id="btn-download-ai"
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        onClick={handleDownloadAiResult}
+                      >
+                        <Download className="w-3.5 h-3.5 text-mirai-500" aria-hidden="true" />
+                        Download {aiResult.filename}
+                      </Button>
+                    </div>
+                  ) : null}
 
                   {markdownResult ? (
                     <div
@@ -2241,7 +2378,15 @@ export function PdfStudioWorkspace() {
                 ) : (
                   <Download className="w-4 h-4" aria-hidden="true" />
                 )}
-                <span>{isExporting ? 'Memproses PDF...' : 'Proses & Unduh PDF'}</span>
+                <span>
+                  {isExporting
+                    ? 'Memproses PDF...'
+                    : isSplitMode
+                      ? splitFileCount > 1
+                        ? `Proses & Unduh Split (${splitFileCount} File PDF)`
+                        : 'Proses & Unduh Split (1 PDF)'
+                      : 'Proses & Unduh PDF'}
+                </span>
               </Button>
               {!hasPages ? (
                 <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center">
@@ -2257,8 +2402,16 @@ export function PdfStudioWorkspace() {
         open={deleteModalOpen}
         onClose={() => setDeleteModalOpen(false)}
         size="sm"
-        title="Hapus Halaman Terpilih?"
-        description={`Anda akan menghapus ${selectedCount} halaman terpilih dari dokumen ini. Pastikan pilihan Anda sudah benar.`}
+        title={
+          selectedCount >= pages.length && pages.length > 0
+            ? 'Hapus Semua Halaman?'
+            : 'Hapus Halaman Terpilih?'
+        }
+        description={
+          selectedCount >= pages.length && pages.length > 0
+            ? `Anda akan menghapus seluruh ${selectedCount} halaman. Dokumen akan direset ke kondisi kosong.`
+            : `Anda akan menghapus ${selectedCount} halaman terpilih dari dokumen ini. Pastikan pilihan Anda sudah benar.`
+        }
       >
         <div className="space-y-4">
           <div className="flex items-start gap-3">
@@ -2266,8 +2419,9 @@ export function PdfStudioWorkspace() {
               <Trash2 className="w-5 h-5" aria-hidden="true" />
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed pt-1">
-              Halaman yang dihapus tidak dapat dikembalikan setelah PDF
-              diproses. Minimal harus tersisa 1 halaman di dalam dokumen.
+              {selectedCount >= pages.length && pages.length > 0
+                ? 'Semua halaman akan dihapus dan Anda perlu mengunggah file PDF baru untuk mulai lagi.'
+                : 'Halaman yang dihapus tidak dapat dikembalikan setelah PDF diproses.'}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2.5 pt-1">
@@ -2285,26 +2439,13 @@ export function PdfStudioWorkspace() {
               size="md"
               onClick={executeDeleteSelected}
             >
-              Ya, Hapus
+              {selectedCount >= pages.length && pages.length > 0
+                ? 'Ya, Hapus Semua'
+                : 'Ya, Hapus'}
             </Button>
           </div>
         </div>
       </Modal>
-
-      {mergeModalOpen ? (
-        <MergeModal
-          open
-          defaultPosition={mergeDefaultPosition}
-          busy={isMerging}
-          onClose={() => setMergeModalOpen(false)}
-          onMergeFiles={(files, position) => {
-            void handleMergeFiles(files, position);
-          }}
-          onInsertSample={(position) => {
-            void handleInsertSample(position);
-          }}
-        />
-      ) : null}
 
       {cropModalOpen ? (
         <CropModal
@@ -2319,6 +2460,12 @@ export function PdfStudioWorkspace() {
         <SignModal
           open
           pageTitle={signPreviewTitle}
+          page={signPreviewPage}
+          source={
+            signPreviewPage
+              ? sourcesMap.get(signPreviewPage.sourceId)
+              : undefined
+          }
           onClose={() => setSignModalOpen(false)}
           onApply={handleApplySignature}
           onRemove={handleRemoveSignatures}

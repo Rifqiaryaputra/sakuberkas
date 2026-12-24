@@ -35,6 +35,16 @@ x-backend-environment: &backend-environment
   SAKUBERKAS_LIBREOFFICE_BIN: soffice
   SAKUBERKAS_GHOSTSCRIPT_BIN: gs
   SAKUBERKAS_SUBPROCESS_TIMEOUT_SECONDS: ${SAKUBERKAS_SUBPROCESS_TIMEOUT_SECONDS:-180}
+  # PDF Intelligence (Gemini AI) - key only lives in backend env.
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3-flash-preview}
+  SAKUBERKAS_AI_MAX_INPUT_CHARS: ${SAKUBERKAS_AI_MAX_INPUT_CHARS:-18000}
+  SAKUBERKAS_AI_TIMEOUT_SECONDS: ${SAKUBERKAS_AI_TIMEOUT_SECONDS:-60}
+  SAKUBERKAS_AI_RATE_LIMIT_PER_HOUR: ${SAKUBERKAS_AI_RATE_LIMIT_PER_HOUR:-20}
+  # Background removal (rembg) model cache.
+  REMBG_MODEL: ${REMBG_MODEL:-isnet-general-use}
+  SAKUBERKAS_REMBG_MAX_PIXELS: ${SAKUBERKAS_REMBG_MAX_PIXELS:-4000000}
+  U2NET_HOME: /cache/rembg
 
 x-backend-base: &backend-base
   image: sakuberkas-backend:latest
@@ -46,6 +56,7 @@ x-backend-base: &backend-base
   volumes:
     - sakuberkas_data:/app/data
     - sakuberkas_jobs:/tmp/sakuberkas_jobs
+    - sakuberkas_rembg:/cache/rembg
 
 services:
   frontend:
@@ -138,3 +149,4 @@ volumes:
   sakuberkas_data:
   sakuberkas_jobs:
   redis_data:
+  sakuberkas_rembg:

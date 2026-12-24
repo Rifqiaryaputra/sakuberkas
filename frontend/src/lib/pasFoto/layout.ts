@@ -108,26 +108,62 @@ export function getLayoutPlacements(
   };
 }
 
-function getCropRect(
-  imageWidth: number,
-  imageHeight: number,
-  targetRatio: number,
-): { sx: number; sy: number; sw: number; sh: number } {
-  const imageRatio = imageWidth / imageHeight;
-  if (imageRatio > targetRatio) {
-    const sh = imageHeight;
-    const sw = sh * targetRatio;
-    return { sx: (imageWidth - sw) / 2, sy: 0, sw, sh };
+export interface CropTransform {
+  zoom: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+export function renderCroppedPhoto(
+  source: HTMLCanvasElement,
+  targetWidth: number,
+  targetHeight: number,
+  crop: CropTransform,
+  bgColor: string | null,
+): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(targetWidth));
+  canvas.height = Math.max(1, Math.round(targetHeight));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  if (bgColor) {
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
-  const sw = imageWidth;
-  const sh = sw / targetRatio;
-  return { sx: 0, sy: (imageHeight - sh) / 2, sw, sh };
+  const ratio = canvas.width / canvas.height;
+  const imgRatio = source.width / Math.max(1, source.height);
+  const zoom = Math.max(1, crop.zoom || 1);
+  let drawW: number;
+  let drawH: number;
+  if (imgRatio > ratio) {
+    drawH = canvas.height * zoom;
+    drawW = drawH * imgRatio;
+  } else {
+    drawW = canvas.width * zoom;
+    drawH = drawW / imgRatio;
+  }
+  const maxPanX = Math.max(0, (drawW - canvas.width) / 2);
+  const maxPanY = Math.max(0, (drawH - canvas.height) / 2);
+  const x =
+    (canvas.width - drawW) / 2 +
+    Math.max(-1, Math.min(1, crop.offsetX)) * maxPanX;
+  const y =
+    (canvas.height - drawH) / 2 +
+    Math.max(-1, Math.min(1, crop.offsetY)) * maxPanY;
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(source, x, y, drawW, drawH);
+  return canvas;
 }
 
 export function renderA4Page(
   canvas: HTMLCanvasElement,
-  photo: HTMLCanvasElement,
+  source: HTMLCanvasElement,
+  crop: CropTransform,
+  bgColor: string | null,
   layoutType: LayoutType,
   colorMode: ColorMode,
   quantities: MixQuantities,
@@ -151,48 +187,28 @@ export function renderA4Page(
   );
   const halfPhotos = Math.floor(totalPlanned / 2);
 
+  const croppedCache = new Map<string, HTMLCanvasElement>();
   placements.forEach((placement, index) => {
-    const config = LAYOUT_CONFIG[placement.type];
-    const crop = getCropRect(photo.width, photo.height, config.targetRatio);
+    const cacheKey = `${Math.round(placement.width)}x${Math.round(placement.height)}`;
+    let cropped = croppedCache.get(cacheKey);
+    if (!cropped) {
+      cropped = renderCroppedPhoto(
+        source,
+        placement.width,
+        placement.height,
+        crop,
+        bgColor,
+      );
+      croppedCache.set(cacheKey, cropped);
+    }
     const isBW =
       colorMode === 'bw' || (colorMode === 'half' && index >= halfPhotos);
 
     ctx.filter = isBW ? 'grayscale(100%)' : 'none';
-    ctx.drawImage(
-      photo,
-      crop.sx,
-      crop.sy,
-      crop.sw,
-      crop.sh,
-      placement.x,
-      placement.y,
-      placement.width,
-      placement.height,
-    );
+    ctx.drawImage(cropped, placement.x, placement.y, placement.width, placement.height);
     ctx.filter = 'none';
-    ctx.strokeRect(
-      placement.x,
-      placement.y,
-      placement.width,
-      placement.height,
-    );
+    ctx.strokeRect(placement.x, placement.y, placement.width, placement.height);
   });
 
   return { overCapacity };
-}
-
-export function renderCompositeOnSolidBackground(
-  foreground: HTMLCanvasElement,
-  color: string,
-): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = foreground.width;
-  canvas.height = foreground.height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return canvas;
-
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(foreground, 0, 0);
-  return canvas;
 }

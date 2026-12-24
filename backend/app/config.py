@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -79,6 +79,27 @@ class Settings(BaseSettings):
     libreoffice_bin: str = "soffice"
     ghostscript_bin: str = "gs"
     subprocess_timeout_seconds: int = 180
+
+    # PDF Intelligence (Gemini AI). Keys use their plain names so they can be
+    # shared with the standard `.env` convention; never expose them to frontend.
+    gemini_api_key: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("GEMINI_API_KEY", "SAKUBERKAS_GEMINI_API_KEY"),
+    )
+    gemini_model: str = Field(
+        default="gemini-3-flash-preview",
+        validation_alias=AliasChoices("GEMINI_MODEL", "SAKUBERKAS_GEMINI_MODEL"),
+    )
+    ai_max_input_chars: int = 18_000
+    ai_timeout_seconds: float = 60.0
+    ai_rate_limit_per_hour: int = 20
+
+    # Background removal (rembg/onnxruntime, runs in ARQ worker)
+    rembg_model: str = Field(
+        default="isnet-general-use",
+        validation_alias=AliasChoices("REMBG_MODEL", "SAKUBERKAS_REMBG_MODEL"),
+    )
+    rembg_max_pixels: int = 4_000_000
 
     # Logging
     log_level: str = "INFO"

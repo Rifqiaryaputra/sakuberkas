@@ -9,7 +9,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_LINK_MODE=copy \
     PATH="/app/.venv/bin:$PATH" \
     SAKUBERKAS_LIBREOFFICE_BIN=soffice \
-    SAKUBERKAS_GHOSTSCRIPT_BIN=gs
+    SAKUBERKAS_GHOSTSCRIPT_BIN=gs \
+    U2NET_HOME=/cache/rembg
 
 # System dependencies:
 # - LibreOffice Writer/Calc/Impress untuk konversi Office -> PDF
@@ -31,6 +32,7 @@ RUN apt-get update \
         tesseract-ocr-eng \
         fonts-liberation \
         libgl1 \
+        libgomp1 \
         libxinerama1 \
         libsm6 \
         libice6 \
@@ -47,8 +49,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY app ./app
 
 RUN useradd --create-home --uid 10001 sakuberkas \
-    && mkdir -p /app/data /tmp/sakuberkas_jobs \
-    && chown -R sakuberkas:sakuberkas /app/data /tmp/sakuberkas_jobs
+    && mkdir -p /app/data /tmp/sakuberkas_jobs /cache/rembg \
+    && chown -R sakuberkas:sakuberkas /app/data /tmp/sakuberkas_jobs /cache/rembg
 
 USER sakuberkas
 

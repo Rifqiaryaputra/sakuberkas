@@ -7,7 +7,8 @@ import logging
 import re
 import secrets
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+import httpx
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlmodel import Session
 
@@ -26,8 +27,17 @@ from app.formats import (
     supported_targets_for,
 )
 from app.queue import enqueue_job
-from app.schemas import HealthResponse, JobAcceptedResponse, JobStatusResponse, QueueInfo
-from app.security import hash_api_key, increment_monthly_usage
+from app.schemas import (
+    AiResponse,
+    AiSummarizeRequest,
+    AiTranslateRequest,
+    HealthResponse,
+    JobAcceptedResponse,
+    JobStatusResponse,
+    PdfAiRequest,
+    QueueInfo,
+)
+from app.security import hash_api_key, increment_monthly_usage, sliding_window_hit
 from app.storage import (
     ensure_job_dirs,
     input_path_with_ext,
@@ -367,6 +377,231 @@ async def pdf_tool_endpoint(
         redis=redis,
         auth=auth,
         endpoint="pdf_tool",
+        job=job,
+    )
+
+
+GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+AI_TARGET_LANGS = {
+    "Bahasa Indonesia": "Bahasa Indonesia",
+    "English": "English",
+    "Japanese": "Japanese (日本語)",
+    "Arabic": "Arabic (العربية)",
+}
+
+
+def _validate_ai_text(text: str, settings) -> str:
+    cleaned = (text or "").strip()
+    if not cleaned:
+        raise HTTPException(
+            status_code=STATUS_422,
+            detail="Teks dokumen kosong. Pastikan PDF memiliki teks yang bisa dibaca.",
+        )
+    if len(cleaned) > settings.ai_max_input_chars:
+        raise HTTPException(
+            status_code=STATUS_422,
+            detail=(
+                f"Teks terlalu panjang (maksimal {settings.ai_max_input_chars:,} karakter)."
+                .replace(",", ".")
+            ),
+        )
+    return cleaned
+
+
+async def _enforce_ai_rate_limit(redis, auth: AuthContext, settings) -> None:
+    scope = f"key:{auth.api_key.id}" if auth.api_key else f"ip:{auth.client_ip}"
+    allowed, _remaining = await sliding_window_hit(
+        redis,
+        f"sakuberkas:ratelimit:ai:{scope}",
+        settings.ai_rate_limit_per_hour,
+        3600,
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                "Batas permintaan AI tercapai "
+                f"({settings.ai_rate_limit_per_hour} permintaan/jam). Coba lagi nanti."
+            ),
+            headers={"Retry-After": "3600"},
+        )
+
+
+async def _generate_gemini(prompt: str, settings) -> str:
+    api_key = (settings.gemini_api_key or "").strip()
+    if not api_key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Layanan AI belum dikonfigurasi. Set GEMINI_API_KEY di .env backend.",
+        )
+    model = (settings.gemini_model or "gemini-3-flash-preview").strip()
+    url = GEMINI_ENDPOINT.format(model=model)
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0.3},
+    }
+    try:
+        async with httpx.AsyncClient(timeout=settings.ai_timeout_seconds) as client:
+            response = await client.post(
+                url,
+                params={"key": api_key},
+                json=payload,
+                headers={"Content-Type": "application/json"},
+            )
+    except httpx.TimeoutException as exc:
+        raise HTTPException(
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            detail="Permintaan ke Gemini AI melebihi batas waktu. Coba lagi.",
+        ) from exc
+    except httpx.HTTPError as exc:
+        logger.warning("gemini request failed: %s", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Gagal terhubung ke layanan Gemini AI.",
+        ) from exc
+
+    if response.status_code == 429:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Kuota Gemini AI sedang penuh. Coba lagi beberapa saat.",
+            headers={"Retry-After": "60"},
+        )
+    if response.status_code >= 400:
+        logger.warning("gemini error status=%s", response.status_code)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Layanan Gemini AI menolak permintaan. Coba lagi nanti.",
+        )
+    try:
+        data = response.json()
+        text = data["candidates"][0]["content"]["parts"][0]["text"]
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Respons Gemini AI tidak dapat dibaca.",
+        ) from exc
+    result = str(text).strip()
+    if not result:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Gemini AI mengembalikan hasil kosong.",
+        )
+    return result
+
+
+async def _summarize_text(text: str, language: str, redis, auth, settings) -> AiResponse:
+    cleaned = _validate_ai_text(text, settings)
+    await _enforce_ai_rate_limit(redis, auth, settings)
+    lang = (language or "Bahasa Indonesia").strip()[:40] or "Bahasa Indonesia"
+    prompt = (
+        f"Ringkas isi dokumen berikut dalam {lang} secara terstruktur "
+        "(Ringkasan Singkat + Poin-Poin Utama):\n\n"
+        f"{cleaned}"
+    )
+    result = await _generate_gemini(prompt, settings)
+    return AiResponse(result=result, model=settings.gemini_model)
+
+
+async def _translate_text(text: str, target_lang: str, redis, auth, settings) -> AiResponse:
+    cleaned = _validate_ai_text(text, settings)
+    await _enforce_ai_rate_limit(redis, auth, settings)
+    target = AI_TARGET_LANGS.get(target_lang, (target_lang or "English").strip()[:40])
+    if not target:
+        target = "English"
+    prompt = (
+        f"Terjemahkan teks dokumen berikut ke dalam {target} dengan tetap menjaga "
+        "kerapian struktur dan penomoran halaman:\n\n"
+        f"{cleaned}"
+    )
+    result = await _generate_gemini(prompt, settings)
+    return AiResponse(result=result, model=settings.gemini_model)
+
+
+@router.post("/ai/summarize", response_model=AiResponse, summary="Ringkas teks PDF via Gemini AI")
+async def ai_summarize_endpoint(
+    payload: AiSummarizeRequest,
+    auth: AuthContext = Depends(enforce_request_limits),
+    state: StateDep = None,  # type: ignore[assignment]
+    redis: RedisDep = None,  # type: ignore[assignment]
+) -> AiResponse:
+    return await _summarize_text(
+        payload.text, payload.language, redis, auth, state.settings
+    )
+
+
+@router.post("/ai/translate", response_model=AiResponse, summary="Terjemahkan teks PDF via Gemini AI")
+async def ai_translate_endpoint(
+    payload: AiTranslateRequest,
+    auth: AuthContext = Depends(enforce_request_limits),
+    state: StateDep = None,  # type: ignore[assignment]
+    redis: RedisDep = None,  # type: ignore[assignment]
+) -> AiResponse:
+    return await _translate_text(
+        payload.text, payload.target_lang, redis, auth, state.settings
+    )
+
+
+@router.post("/pdf/ai", response_model=AiResponse, summary="PDF Intelligence (summarize/translate)")
+async def pdf_ai_endpoint(
+    payload: PdfAiRequest,
+    auth: AuthContext = Depends(enforce_request_limits),
+    state: StateDep = None,  # type: ignore[assignment]
+    redis: RedisDep = None,  # type: ignore[assignment]
+) -> AiResponse:
+    if payload.action == "translate":
+        return await _translate_text(
+            payload.text, payload.target_lang, redis, auth, state.settings
+        )
+    return await _summarize_text(
+        payload.text, "Bahasa Indonesia", redis, auth, state.settings
+    )
+
+
+@router.post(
+    "/photo/remove-bg",
+    response_model=JobAcceptedResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Hapus latar foto pas foto (rembg via ARQ worker)",
+)
+async def remove_bg_endpoint(
+    file: UploadFile = File(..., description="File gambar JPG/PNG/WebP (maks 50 MB)"),
+    auth: AuthContext = Depends(enforce_request_limits),
+    state: StateDep = None,  # type: ignore[assignment]
+    session: SessionDep = None,  # type: ignore[assignment]
+    redis: RedisDep = None,  # type: ignore[assignment]
+) -> JobAcceptedResponse:
+    settings = state.settings
+    original_name = safe_filename(file.filename or "foto")
+    extension = _validate_extension(original_name, settings)
+    if extension not in {".jpg", ".jpeg", ".png", ".webp"}:
+        raise HTTPException(
+            status_code=STATUS_422,
+            detail="Hapus latar hanya didukung untuk gambar JPG, PNG, atau WebP.",
+        )
+
+    job_id = new_job_id()
+    paths = job_paths(settings_jobs_root(settings), job_id)
+    ensure_job_dirs(paths)
+    destination = input_path_with_ext(paths, original_name)
+    size = await _save_upload(file, destination, settings.max_upload_bytes)
+
+    job = Job(
+        id=job_id,
+        type="remove_bg",
+        status="queued",
+        api_key_id=auth.api_key.id if auth.api_key else None,
+        client_ip=auth.client_ip,
+        input_name=original_name,
+        input_size=size,
+        input_ext=extension,
+        target_format="png",
+    )
+    return await _accept_job(
+        state=state,
+        session=session,
+        redis=redis,
+        auth=auth,
+        endpoint="remove_bg",
         job=job,
     )
 

@@ -179,7 +179,7 @@ export function PageThumbnail({
       onDrop={(event) => onDrop(event, index)}
       onDragEnd={onDragEnd}
       className={cn(
-        'page-card group relative rounded-xl border-2 p-2 sm:p-2.5 bg-white dark:bg-surface-dark cursor-grab active:cursor-grabbing transition-all select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40',
+        'page-card group relative rounded-xl border-2 p-0 overflow-hidden bg-white dark:bg-surface-dark cursor-grab active:cursor-grabbing transition-all select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40',
         page.selected
           ? 'border-mirai-500 shadow-sm shadow-mirai-500/20'
           : 'border-slate-200/80 dark:border-slate-800 hover:border-mirai-200 dark:hover:border-mirai-500/40',
@@ -189,7 +189,7 @@ export function PageThumbnail({
     >
       <div
         className={cn(
-          'relative rounded-lg bg-slate-100/70 dark:bg-canvas-dark/60 flex items-center justify-center p-2 overflow-hidden',
+          'relative rounded-t-[10px] bg-slate-100/70 dark:bg-canvas-dark/60 flex items-center justify-center p-0 overflow-hidden',
           surfaceLandscape ? 'aspect-[4/3]' : 'aspect-[3/4]',
         )}
       >
@@ -288,7 +288,7 @@ export function PageThumbnail({
         </div>
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-1.5">
+      <div className="px-2 pt-2 pb-2 flex items-center justify-between gap-1.5">
         <div className="min-w-0">
           <p className="truncate text-[11px] font-bold text-slate-700 dark:text-slate-200">
             Hal {pageNo}

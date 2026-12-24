@@ -17,7 +17,7 @@ export const API_BASE_URL: string = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '')
 /** Optional API key for developers (PRD API-5). Not required for the public web flow. */
 export const API_KEY_STORAGE_KEY = 'sakuberkas_api_key';
 
-export type JobType = 'convert' | 'compress' | 'pdf_tool';
+export type JobType = 'convert' | 'compress' | 'pdf_tool' | 'remove_bg';
 export type JobStatus = 'queued' | 'processing' | 'done' | 'failed';
 
 export type CompressLevel = 'light' | 'medium' | 'maximum';
@@ -161,7 +161,8 @@ async function readErrorMessage(response: Response): Promise<string> {
 
 interface RequestOptions {
   method?: 'GET' | 'POST';
-  body?: FormData;
+  body?: FormData | string;
+  json?: unknown;
   timeoutMs?: number;
   apiKey?: string | null;
   jobToken?: string;
@@ -169,7 +170,7 @@ interface RequestOptions {
 }
 
 async function apiFetch(path: string, options: RequestOptions = {}): Promise<Response> {
-  const { method = 'GET', body, timeoutMs = 60_000, apiKey, jobToken, signal } = options;
+  const { method = 'GET', body, json, timeoutMs = 60_000, apiKey, jobToken, signal } = options;
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
 
@@ -178,12 +179,17 @@ async function apiFetch(path: string, options: RequestOptions = {}): Promise<Res
     else signal.addEventListener('abort', () => controller.abort(), { once: true });
   }
 
+  const requestBody: BodyInit | undefined =
+    json !== undefined ? JSON.stringify(json) : body;
+  const isForm = typeof FormData !== 'undefined' && requestBody instanceof FormData;
+
   try {
     const response = await fetch(apiUrl(path), {
       method,
-      body,
+      body: requestBody,
       headers: {
-        ...(body ? {} : { Accept: 'application/json' }),
+        ...(requestBody ? {} : { Accept: 'application/json' }),
+        ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(jobToken ? { 'X-Job-Token': jobToken } : authHeaders(apiKey)),
       },
       signal: controller.signal,
@@ -275,6 +281,70 @@ export async function runPdfTool(request: PdfToolRequest): Promise<JobAccepted> 
     signal: request.signal,
   });
   return parseAccepted(response);
+}
+
+export interface RemoveBgRequest {
+  file: File;
+  signal?: AbortSignal;
+}
+
+/** POST /api/v1/photo/remove-bg - queue rembg background removal on the worker. */
+export async function removeBgPhoto(request: RemoveBgRequest): Promise<JobAccepted> {
+  const form = new FormData();
+  form.append('file', request.file);
+  const response = await apiFetch('/api/v1/photo/remove-bg', {
+    method: 'POST',
+    body: form,
+    timeoutMs: 120_000,
+    signal: request.signal,
+  });
+  return parseAccepted(response);
+}
+
+export interface AiTextRequest {
+  text: string;
+  signal?: AbortSignal;
+}
+
+export interface AiTextResponse {
+  result: string;
+  model: string;
+}
+
+/** POST /api/v1/ai/summarize - PDF Intelligence summary via backend Gemini. */
+export async function summarizePdfText(
+  request: AiTextRequest,
+): Promise<AiTextResponse> {
+  const response = await apiFetch('/api/v1/ai/summarize', {
+    method: 'POST',
+    json: { text: request.text, language: 'Bahasa Indonesia' },
+    timeoutMs: 90_000,
+    signal: request.signal,
+  });
+  if (!response.ok) {
+    const message = await readErrorMessage(response);
+    throw new ApiError(message, response.status, parseRetryAfter(response));
+  }
+  return (await response.json()) as AiTextResponse;
+}
+
+export type AiTranslateLanguage = 'Bahasa Indonesia' | 'English' | 'Japanese' | 'Arabic';
+
+/** POST /api/v1/ai/translate - PDF Intelligence translation via backend Gemini. */
+export async function translatePdfText(
+  request: AiTextRequest & { targetLang: AiTranslateLanguage },
+): Promise<AiTextResponse> {
+  const response = await apiFetch('/api/v1/ai/translate', {
+    method: 'POST',
+    json: { text: request.text, target_lang: request.targetLang },
+    timeoutMs: 90_000,
+    signal: request.signal,
+  });
+  if (!response.ok) {
+    const message = await readErrorMessage(response);
+    throw new ApiError(message, response.status, parseRetryAfter(response));
+  }
+  return (await response.json()) as AiTextResponse;
 }
 
 /** GET /api/v1/jobs/{id} — poll job status (does not consume rate limit). */
