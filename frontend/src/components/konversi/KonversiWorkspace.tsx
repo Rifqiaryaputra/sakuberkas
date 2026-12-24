@@ -501,15 +501,15 @@ export function KonversiWorkspace() {
     effectiveSource === 'pdf' ? (PDF_TO_OFFICE_NOTES[toFormat] ?? null) : null;
 
   return (
-    <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-      <div className="text-center max-w-xl mx-auto mb-8 sm:mb-10">
-        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-3">
+    <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-10 pb-12">
+      <div className="text-center max-w-2xl mx-auto mb-6 sm:mb-8">
+        <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-2.5">
           Konversi{' '}
           <span className="bg-gradient-to-r from-mirai-600 to-mirai-500 bg-clip-text text-transparent">
             Dokumen
           </span>
         </h1>
-        <p className="text-sm sm:text-[15px] text-slate-500 dark:text-slate-400 leading-relaxed">
+        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
           Ubah format file PDF, Word, Excel, PowerPoint, hingga Gambar secara bebas seperti Google
           Translate. Cepat, rapi, dan langsung siap unduh.
         </p>

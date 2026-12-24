@@ -36,6 +36,22 @@
 }
 
 @layer components {
+  /* Hero pocket slips lift on hover/focus */
+  .slip {
+    transition: translate 0.25s ease;
+  }
+
+  .slip:hover,
+  .slip:focus-visible {
+    translate: 0 -14px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .slip {
+      transition: none;
+    }
+  }
+
   /* Radio Card selection (Soft Indigo) */
   .radio-card {
     background-color: #ffffff;

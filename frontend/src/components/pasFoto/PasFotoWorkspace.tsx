@@ -611,9 +611,9 @@ export function PasFotoWorkspace() {
     : 'Buat & Unduh Pas Foto';
 
   return (
-    <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 pb-12 pt-3 sm:pt-4">
-      <div className="text-center max-w-2xl mx-auto mb-5 sm:mb-7 px-2">
-        <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-2">
+    <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-10 pb-12">
+      <div className="text-center max-w-2xl mx-auto mb-6 sm:mb-8">
+        <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-2.5">
           Buat Pas Foto{' '}
           <span className="bg-gradient-to-r from-mirai-600 to-mirai-500 bg-clip-text text-transparent">
             3×4, 2×3, dan 4×6

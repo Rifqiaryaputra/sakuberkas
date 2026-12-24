@@ -70,58 +70,70 @@ function MiniDocLines({ className = '' }: { className?: string }) {
 
 function PocketHeroIllustration() {
   return (
-    <div
-      className="relative mx-auto w-full max-w-[420px] select-none lg:max-w-[480px]"
-      aria-hidden="true"
-    >
-      <div className="relative h-[300px] overflow-hidden sm:h-[340px]">
-        <div className="absolute inset-x-8 bottom-12 h-44 rounded-full bg-mirai-100/70 blur-2xl dark:bg-mirai-500/10" />
+    <div className="relative mx-auto h-[340px] w-full max-w-lg">
+      <Link
+        href="/konversi-dokumen"
+        className="slip absolute left-[2%] top-12 h-64 w-[31%] -rotate-6 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-800 sm:p-4"
+      >
+        <span className="inline-block rounded-md bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700 sm:text-[11px]">
+          DOCX
+        </span>
+        <span className="mt-2 block text-xs font-bold leading-snug text-slate-900 dark:text-white sm:text-sm">
+          Konversi Dokumen
+        </span>
+        <span className="mt-3 block h-1.5 w-full rounded bg-slate-100 dark:bg-slate-700" />
+        <span className="mt-1.5 block h-1.5 w-2/3 rounded bg-slate-100 dark:bg-slate-700" />
+      </Link>
 
-        {/* Kiri: DOCX */}
-        <div className="absolute bottom-[108px] left-[2%] z-10 w-[32%] -rotate-6 rounded-xl border border-slate-200 bg-white p-3 shadow-lg shadow-slate-900/5 dark:border-slate-700 dark:bg-surface-dark sm:bottom-[112px] sm:p-4">
-          <span className="inline-block rounded bg-sky-50 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-sky-600 dark:bg-sky-500/15 dark:text-sky-300 sm:text-[10px]">
-            DOCX
-          </span>
-          <p className="mt-2 text-[10px] font-bold leading-tight text-slate-900 dark:text-white sm:text-xs">
-            Konversi Dokumen
-          </p>
-          <MiniDocLines className="mt-2.5" />
-        </div>
+      <Link
+        href="/pdf-studio"
+        className="slip absolute left-[34.5%] top-2 z-[1] h-64 w-[31%] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-800 sm:p-4"
+      >
+        <span className="inline-block rounded-md bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700 sm:text-[11px]">
+          PDF
+        </span>
+        <span className="mt-2 block text-xs font-bold leading-snug text-slate-900 dark:text-white sm:text-sm">
+          PDF Studio
+        </span>
+        <span className="mt-3 block h-1.5 w-full rounded bg-slate-100 dark:bg-slate-700" />
+        <span className="mt-1.5 block h-1.5 w-2/3 rounded bg-slate-100 dark:bg-slate-700" />
+      </Link>
 
-        {/* Tengah: PDF */}
-        <div className="absolute bottom-[124px] left-1/2 z-10 w-[36%] -translate-x-1/2 rounded-xl border border-mirai-200 bg-white p-3.5 shadow-xl shadow-mirai-500/10 dark:border-mirai-500/40 dark:bg-surface-dark sm:bottom-[130px] sm:p-4">
-          <span className="inline-block rounded bg-rose-50 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-rose-600 dark:bg-rose-500/15 dark:text-rose-300 sm:text-[10px]">
-            PDF
-          </span>
-          <p className="mt-2 text-[11px] font-bold leading-tight text-slate-900 dark:text-white sm:text-sm">
-            PDF Studio
-          </p>
-          <MiniDocLines className="mt-3" />
-        </div>
+      <Link
+        href="/pas-foto"
+        className="slip absolute right-[2%] top-12 h-64 w-[31%] rotate-6 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-800 sm:p-4"
+      >
+        <span className="inline-block rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 sm:text-[11px]">
+          JPG
+        </span>
+        <span className="mt-2 block text-xs font-bold leading-snug text-slate-900 dark:text-white sm:text-sm">
+          Generator Pas Foto
+        </span>
+        <span className="mt-3 block h-1.5 w-full rounded bg-slate-100 dark:bg-slate-700" />
+        <span className="mt-1.5 block h-1.5 w-2/3 rounded bg-slate-100 dark:bg-slate-700" />
+      </Link>
 
-        {/* Kanan: JPG */}
-        <div className="absolute bottom-[108px] right-[2%] z-10 w-[32%] rotate-6 rounded-xl border border-slate-200 bg-white p-3 shadow-lg shadow-slate-900/5 dark:border-slate-700 dark:bg-surface-dark sm:bottom-[112px] sm:p-4">
-          <span className="inline-block rounded bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-amber-600 dark:bg-amber-500/15 dark:text-amber-300 sm:text-[10px]">
-            JPG
-          </span>
-          <p className="mt-2 text-[10px] font-bold leading-tight text-slate-900 dark:text-white sm:text-xs">
-            Generator Pas Foto
-          </p>
-          <MiniDocLines className="mt-2.5" />
-        </div>
-
-        {/* Saku */}
-        <div className="absolute inset-x-0 bottom-0 z-20 h-[135px] overflow-hidden rounded-t-[24px] rounded-b-[48px] bg-mirai-500 shadow-xl shadow-mirai-500/25 sm:h-[145px]">
-          <div className="absolute inset-2.5 rounded-t-[18px] rounded-b-[40px] border-2 border-dashed border-white/50" />
-          <div className="absolute inset-x-0 bottom-8 text-center sm:bottom-9">
-            <span className="text-base font-extrabold tracking-wide text-white/90 sm:text-lg">
-              SakuBerkas
-            </span>
-          </div>
-        </div>
-
-        {/* Lengkung bibir saku di tengah */}
-        <div className="absolute bottom-[127px] left-1/2 z-30 h-4 w-28 -translate-x-1/2 rounded-full bg-canvas-light dark:bg-canvas-dark sm:bottom-[137px] sm:w-32" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-48" aria-hidden="true">
+        <svg
+          viewBox="0 0 500 200"
+          preserveAspectRatio="none"
+          className="h-full w-full drop-shadow-2xl"
+        >
+          <path
+            d="M0 0H150C165 45 205 62 250 62S335 45 350 0H500V110C500 162 458 200 405 200H95C42 200 0 162 0 110Z"
+            fill="#4F5FE0"
+          />
+          <path
+            d="M16 16H138C158 62 200 80 250 80S342 62 362 16H484V108C484 152 450 184 402 184H98C50 184 16 152 16 108Z"
+            fill="none"
+            stroke="#C3CBFF"
+            strokeWidth="2"
+            strokeDasharray="7 7"
+          />
+        </svg>
+        <span className="absolute inset-x-0 bottom-10 text-center text-2xl font-extrabold tracking-tight text-white">
+          SakuBerkas
+        </span>
       </div>
     </div>
   );
