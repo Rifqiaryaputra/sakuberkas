@@ -25,7 +25,6 @@ import { Button } from '@/components/ui/Button';
 import { Dropzone } from '@/components/ui/Dropzone';
 import { Input } from '@/components/ui/Input';
 import { RadioCard } from '@/components/ui/RadioCard';
-import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
 import { segmentForeground } from '@/lib/pasFoto/aiClient';
@@ -103,6 +102,24 @@ const COLOR_MODES: Array<{ value: ColorMode; label: string }> = [
 
 const CHECKERBOARD_CLASS =
   'bg-[repeating-conic-gradient(#e2e8f0_0%_25%,#ffffff_0%_50%)] bg-[length:16px_16px] dark:bg-[repeating-conic-gradient(#334155_0%_25%,#1e293b_0%_50%)]';
+
+const SELECT_CLASS =
+  'appearance-none w-full h-10 pl-3 pr-9 text-sm font-medium rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-canvas-dark text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-mirai-500/30 focus:border-mirai-500 transition-colors cursor-pointer truncate';
+
+function SelectChevron() {
+  return (
+    <svg
+      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+    </svg>
+  );
+}
 
 function loadImageFromFile(file: Blob): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -777,18 +794,21 @@ export function PasFotoWorkspace() {
                     >
                       Ukuran pas foto
                     </label>
-                    <Select
-                      id="single-size-select"
-                      value={singleSize}
-                      onChange={(event) =>
-                        setSingleSize(event.target.value as PhotoSizeKey)
-                      }
-                      className="h-10 text-sm font-medium"
-                    >
-                      <option value="2x3">2 × 3 cm</option>
-                      <option value="3x4">3 × 4 cm</option>
-                      <option value="4x6">4 × 6 cm</option>
-                    </Select>
+                    <div className="relative">
+                      <select
+                        id="single-size-select"
+                        value={singleSize}
+                        onChange={(event) =>
+                          setSingleSize(event.target.value as PhotoSizeKey)
+                        }
+                        className={SELECT_CLASS}
+                      >
+                        <option value="2x3">2 × 3 cm</option>
+                        <option value="3x4">3 × 4 cm</option>
+                        <option value="4x6">4 × 6 cm</option>
+                      </select>
+                      <SelectChevron />
+                    </div>
                   </div>
                   <div>
                     <label
@@ -797,20 +817,23 @@ export function PasFotoWorkspace() {
                     >
                       Resolusi cetak (DPI)
                     </label>
-                    <Select
-                      id="dpi-select"
-                      value={String(dpi)}
-                      onChange={(event) =>
-                        setDpi(Number.parseInt(event.target.value, 10) || 300)
-                      }
-                      className="h-10 text-sm font-medium"
-                    >
-                      {DPI_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Select>
+                    <div className="relative">
+                      <select
+                        id="dpi-select"
+                        value={String(dpi)}
+                        onChange={(event) =>
+                          setDpi(Number.parseInt(event.target.value, 10) || 300)
+                        }
+                        className={SELECT_CLASS}
+                      >
+                        {DPI_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                      <SelectChevron />
+                    </div>
                   </div>
                 </div>
 

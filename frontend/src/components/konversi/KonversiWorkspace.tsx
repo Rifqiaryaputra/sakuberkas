@@ -7,6 +7,7 @@ import {
   Check,
   Download,
   FileText,
+  Info,
   LoaderCircle,
   Trash2,
   TriangleAlert,
@@ -67,6 +68,16 @@ const API_COMPRESS_LEVEL: Record<CompressLevel, 'light' | 'medium' | 'maximum'> 
   ringan: 'light',
   sedang: 'medium',
   maksimal: 'maximum',
+};
+
+/**
+ * PDF -> Office caveats. PPTX is not supported by the backend yet, so its
+ * option stays disabled, but the copy is ready once that engine lands.
+ */
+const PDF_TO_OFFICE_NOTES: Partial<Record<FormatId, string>> = {
+  docx: 'Catatan: Konversi PDF ke Word paling optimal untuk dokumen berbasis teks. Tabel kompleks, kolom ganda, bagan/vektor, atau PDF hasil scan berpotensi bergeser dan perlu dirapikan manual.',
+  xlsx: 'Catatan: Konversi PDF ke Excel cocok untuk tabel sederhana. Sel yang di-merge, header bertingkat, atau PDF scan bisa terpecah ke beberapa baris/kolom dan perlu dicek ulang.',
+  pptx: 'Catatan: Konversi PDF ke PowerPoint belum maksimal untuk mempertahankan elemen slide yang bisa diedit. Tata letak, animasi, dan teks di atas gambar berpotensi berubah atau menjadi gambar statis.',
 };
 
 type OutputState = 'idle' | 'loading' | 'done';
@@ -486,6 +497,8 @@ export function KonversiWorkspace() {
   const compressEstimate = (output?.blob.size ?? file?.size ?? 0) * COMPRESS_RATIOS[compressLevel];
   const isOfficeTarget = toFormat === 'docx' || toFormat === 'xlsx' || toFormat === 'pptx';
   const showOfficeNote = compressEnabled && isOfficeTarget;
+  const pdfOfficeNote =
+    effectiveSource === 'pdf' ? (PDF_TO_OFFICE_NOTES[toFormat] ?? null) : null;
 
   return (
     <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
@@ -559,6 +572,7 @@ export function KonversiWorkspace() {
                   return (
                     <option key={option} value={option} disabled={disabled}>
                       {TARGET_LABEL[option] ?? option}
+                      {disabled ? ' — belum didukung' : ''}
                     </option>
                   );
                 })}
@@ -693,6 +707,17 @@ export function KonversiWorkspace() {
 
           {/* Right: output */}
           <div className="p-4 sm:p-7 min-h-[240px] sm:min-h-[340px] flex flex-col justify-between bg-slate-50/40 dark:bg-canvas-dark/30">
+            {pdfOfficeNote ? (
+              <div
+                id="pdf-office-notice"
+                role="note"
+                aria-live="polite"
+                className="mb-4 flex items-start gap-2.5 px-3.5 py-3 rounded-xl border border-amber-200/80 bg-amber-50/70 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200 text-[11px] sm:text-xs leading-relaxed"
+              >
+                <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <p>{pdfOfficeNote}</p>
+              </div>
+            ) : null}
             {outputState === 'idle' ? (
               <div id="output-idle" className="flex-1 flex flex-col items-center justify-center text-center py-6">
                 <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 flex items-center justify-center mb-3.5">
@@ -764,6 +789,19 @@ export function KonversiWorkspace() {
                       <Check className="w-4 h-4" strokeWidth={2.4} />
                     </span>
                   </div>
+
+                  {pdfOfficeNote ? (
+                    <p
+                      id="pdf-office-result-reminder"
+                      className="flex items-start gap-1.5 px-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 leading-snug"
+                    >
+                      <Info className="w-3.5 h-3.5 shrink-0 mt-[1px]" aria-hidden="true" />
+                      <span>
+                        Cek ulang tabel dan margin hasil sebelum dikirim karena tata letak bisa
+                        perlu dirapikan manual.
+                      </span>
+                    </p>
+                  ) : null}
 
                   {/* Rename result */}
                   <div>
