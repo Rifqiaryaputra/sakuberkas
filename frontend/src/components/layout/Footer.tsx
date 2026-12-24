@@ -1,35 +1,76 @@
 import Link from 'next/link';
+import { Lock } from 'lucide-react';
 import { LEGAL_LINKS, NAV_LINKS } from '@/lib/navigation';
 
 const footerLinkClass =
   'hover:text-mirai-600 dark:hover:text-mirai-200 transition-colors';
 
+const columnTitleClass =
+  'text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white mb-3';
+
 export function Footer() {
   return (
-    <footer className="mt-auto border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-surface-dark">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
-        <div className="flex items-center gap-2">
-          <span className="font-bold text-slate-900 dark:text-white">
-            Saku<span className="text-mirai-500">Berkas</span>
-          </span>
-          <span aria-hidden="true">&bull;</span>
-          <span>&copy; 2026</span>
+    <footer className="mt-auto border-t border-slate-200/80 dark:border-slate-800/80 bg-white/70 dark:bg-surface-dark/60">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-12">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-5">
+            <Link href="/" className="inline-block">
+              <img
+                src="/logo-light.png"
+                alt="SakuBerkas"
+                width={4370}
+                height={832}
+                className="h-7 w-auto dark:hidden"
+              />
+              <img
+                src="/logo-dark.png"
+                alt="SakuBerkas"
+                width={4468}
+                height={896}
+                className="h-7 w-auto hidden dark:block"
+              />
+            </Link>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-sm mt-3">
+              Alat pengolah dokumen praktis, cepat, dan aman langsung dari browser. Tanpa ribet,
+              tanpa menyimpan berkas Anda.
+            </p>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/20 px-2.5 py-1 rounded-full mt-4">
+              <Lock className="w-3 h-3" aria-hidden="true" />
+              Privasi Terjaga • Hapus Otomatis
+            </span>
+          </div>
+
+          <div className="lg:col-span-3 sm:col-span-1">
+            <h3 className={columnTitleClass}>Fitur</h3>
+            <ul className="space-y-2.5 text-sm text-slate-500 dark:text-slate-400">
+              {NAV_LINKS.map((link) => (
+                <li key={link.href}>
+                  <Link href={link.href} className={footerLinkClass}>
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="lg:col-span-4 sm:col-span-1">
+            <h3 className={columnTitleClass}>Legal &amp; Privasi</h3>
+            <ul className="space-y-2.5 text-sm text-slate-500 dark:text-slate-400">
+              {LEGAL_LINKS.map((link) => (
+                <li key={link.href}>
+                  <Link href={link.href} className={footerLinkClass}>
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
-        <nav
-          aria-label="Tautan footer"
-          className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-medium"
-        >
-          {NAV_LINKS.map((link) => (
-            <Link key={link.href} href={link.href} className={footerLinkClass}>
-              {link.label}
-            </Link>
-          ))}
-          {LEGAL_LINKS.map((link) => (
-            <Link key={link.href} href={link.href} className={footerLinkClass}>
-              {link.label}
-            </Link>
-          ))}
-        </nav>
+
+        <div className="mt-10 pt-6 border-t border-slate-200/70 dark:border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500">
+          <p>&copy; 2026 SakuBerkas. Semua hak dilindungi.</p>
+          <p>Dibuat untuk produktivitas harian.</p>
+        </div>
       </div>
     </footer>
   );
