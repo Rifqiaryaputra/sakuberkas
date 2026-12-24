@@ -1,218 +1,297 @@
 import Link from 'next/link';
-import {
-  ArrowLeftRight,
-  ArrowRight,
-  Camera,
-  ChevronDown,
-  FileText,
-  ShieldCheck,
-  Smartphone,
-  Zap,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
-import { Badge, type BadgeVariant } from '@/components/ui/Badge';
-import { buttonVariants } from '@/components/ui/Button';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 
 interface WorkspaceCardData {
   href: string;
-  icon: LucideIcon;
-  badge: string;
-  badgeVariant: BadgeVariant;
   title: string;
   description: string;
   tags: string[];
   action: string;
+  illustration: 'konversi' | 'pdf' | 'pasFoto';
 }
 
 const WORKSPACES: WorkspaceCardData[] = [
   {
     href: '/konversi-dokumen',
-    icon: ArrowLeftRight,
-    badge: 'Dual-Pane',
-    badgeVariant: 'indigo',
     title: 'Konversi Dokumen',
     description:
       'Ubah format PDF, Word, Excel, PowerPoint, JPG, PNG, hingga TXT secara bebas seperti Google Translate.',
     tags: ['Tukar Format', 'Rename Hasil', 'Kompres Ukuran'],
     action: 'Buka Konverter',
+    illustration: 'konversi',
   },
   {
     href: '/pdf-studio',
-    icon: FileText,
-    badge: 'All-in-One',
-    badgeVariant: 'emerald',
     title: 'PDF Studio',
     description:
       'Satu ruang kerja lengkap untuk gabung, sisipkan, pisah, putar, ubah kertas landscape, watermark, crop, hingga tanda tangan digital.',
     tags: ['Merge & Split', 'Sign & Crop', 'Watermark', 'Protect'],
     action: 'Buka PDF Studio',
+    illustration: 'pdf',
   },
   {
     href: '/pas-foto',
-    icon: Camera,
-    badge: 'AI Background',
-    badgeVariant: 'amber',
     title: 'Generator Pas Foto',
     description:
       'Ganti warna background pas foto otomatis dengan AI, pilih ukuran 2×3, 3×4, 4×6, atau campur ke lembar A4 siap cetak 300 DPI.',
     tags: ['Merah / Biru', 'Mix Ukuran', 'PDF A4 300 DPI'],
     action: 'Buat Pas Foto',
+    illustration: 'pasFoto',
   },
 ];
 
-const HIGHLIGHTS: Array<{
-  icon: LucideIcon;
-  iconClassName: string;
-  title: string;
-  description: string;
-}> = [
+const HIGHLIGHTS = [
   {
-    icon: Zap,
-    iconClassName: 'bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200',
     title: 'Ringkas Tanpa Banyak Halaman',
     description:
       'Belasan alat terpisah diringkas menjadi 3 ruang kerja utama yang bersih, cepat, dan mudah digunakan di desktop maupun HP.',
   },
   {
-    icon: ShieldCheck,
-    iconClassName: 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
     title: 'Privasi & Keamanan Terjaga',
     description:
       'Mayoritas proses berjalan langsung di perangkat Anda, tanpa menyimpan file pribadi secara permanen.',
   },
   {
-    icon: Smartphone,
-    iconClassName: 'bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400',
     title: 'Nyaman di Mobile & Desktop',
     description:
       'Mendukung sentuhan layar untuk mengurutkan halaman, tanda tangan digital, hingga pratinjau langsung pas foto A4.',
   },
 ];
 
-export default function HomePage() {
+function MiniDocLines({ className = '' }: { className?: string }) {
   return (
-    <main id="top" className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6">
-      {/* HERO */}
-      <section className="pt-12 sm:pt-16 pb-10 sm:pb-14 text-center max-w-3xl mx-auto">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-mirai-50 dark:bg-mirai-500/15 border border-mirai-200/70 dark:border-mirai-500/30 text-mirai-600 dark:text-mirai-200 text-xs font-semibold mb-5">
-          <span className="w-1.5 h-1.5 rounded-full bg-mirai-500" />
-          <span>3 Workspace Terpadu • Cepat, Gratis &amp; Tanpa Ribet</span>
+    <div className={`space-y-1.5 ${className}`}>
+      <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700" />
+      <div className="h-1.5 w-4/5 rounded-full bg-slate-200 dark:bg-slate-700" />
+      <div className="h-1.5 w-3/5 rounded-full bg-slate-200 dark:bg-slate-700" />
+    </div>
+  );
+}
+
+function PocketHeroIllustration() {
+  return (
+    <div
+      className="relative mx-auto w-full max-w-[420px] select-none lg:max-w-[480px]"
+      aria-hidden="true"
+    >
+      <div className="relative h-[300px] sm:h-[340px]">
+        <div className="absolute inset-x-8 bottom-12 h-44 rounded-full bg-mirai-100/70 blur-2xl dark:bg-mirai-500/10" />
+
+        {/* Kiri: DOCX */}
+        <div className="absolute bottom-[150px] left-[2%] z-10 w-[32%] -rotate-6 rounded-xl border border-slate-200 bg-white p-3 shadow-lg shadow-slate-900/5 dark:border-slate-700 dark:bg-surface-dark sm:p-4">
+          <span className="inline-block rounded bg-sky-50 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-sky-600 dark:bg-sky-500/15 dark:text-sky-300 sm:text-[10px]">
+            DOCX
+          </span>
+          <p className="mt-2 text-[10px] font-bold leading-tight text-slate-900 dark:text-white sm:text-xs">
+            Konversi Dokumen
+          </p>
+          <MiniDocLines className="mt-2.5" />
         </div>
 
-        <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15] mb-4">
-          Semua Alat Dokumen &amp; Pas Foto,{' '}
-          <span className="bg-gradient-to-r from-mirai-600 to-mirai-500 bg-clip-text text-transparent">
-            Dalam Satu Tempat
+        {/* Tengah: PDF */}
+        <div className="absolute bottom-[138px] left-1/2 z-10 w-[36%] -translate-x-1/2 rounded-xl border border-mirai-200 bg-white p-3.5 shadow-xl shadow-mirai-500/10 dark:border-mirai-500/40 dark:bg-surface-dark sm:p-4">
+          <span className="inline-block rounded bg-rose-50 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-rose-600 dark:bg-rose-500/15 dark:text-rose-300 sm:text-[10px]">
+            PDF
           </span>
-        </h1>
+          <p className="mt-2 text-[11px] font-bold leading-tight text-slate-900 dark:text-white sm:text-sm">
+            PDF Studio
+          </p>
+          <MiniDocLines className="mt-3" />
+        </div>
 
-        <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 leading-relaxed max-w-xl mx-auto mb-8">
-          Tidak perlu berpindah puluhan halaman. Konversi format file, kelola dokumen PDF
-          secara menyeluruh, hingga buat pas foto A4 siap cetak langsung dari browser Anda.
-        </p>
+        {/* Kanan: JPG */}
+        <div className="absolute bottom-[150px] right-[2%] z-10 w-[32%] rotate-6 rounded-xl border border-slate-200 bg-white p-3 shadow-lg shadow-slate-900/5 dark:border-slate-700 dark:bg-surface-dark sm:p-4">
+          <span className="inline-block rounded bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-amber-600 dark:bg-amber-500/15 dark:text-amber-300 sm:text-[10px]">
+            JPG
+          </span>
+          <p className="mt-2 text-[10px] font-bold leading-tight text-slate-900 dark:text-white sm:text-xs">
+            Generator Pas Foto
+          </p>
+          <MiniDocLines className="mt-2.5" />
+        </div>
 
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-          <a
-            href="#pilih-alat"
-            className={buttonVariants({
-              variant: 'primary',
-              size: 'lg',
-              className: 'w-full sm:w-auto px-6',
-            })}
+        {/* Saku */}
+        <div className="absolute inset-x-0 bottom-0 z-20 h-[200px] overflow-hidden rounded-t-[28px] rounded-b-[48px] bg-mirai-500 shadow-xl shadow-mirai-500/25 sm:h-[220px]">
+          <div className="absolute inset-2.5 rounded-t-[20px] rounded-b-[40px] border-2 border-dashed border-white/50" />
+          <div className="absolute inset-x-0 bottom-9 text-center">
+            <span className="text-base font-extrabold tracking-wide text-white/90 sm:text-lg">
+              SakuBerkas
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function KonversiIllustration() {
+  return (
+    <div className="relative flex h-full w-full items-center justify-center" aria-hidden="true">
+      <div className="flex -rotate-3 flex-col gap-1.5 rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-surface-dark">
+        <span className="text-[9px] font-bold tracking-wide text-rose-500">PDF</span>
+        <MiniDocLines className="w-12" />
+      </div>
+
+      <div className="z-10 -mx-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-mirai-500 text-white shadow-md shadow-mirai-500/30">
+        <ArrowRight className="h-4 w-4" />
+      </div>
+
+      <div className="flex rotate-3 flex-col gap-1.5 rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-surface-dark">
+        <span className="text-[9px] font-bold tracking-wide text-sky-500">DOCX</span>
+        <MiniDocLines className="w-12" />
+      </div>
+    </div>
+  );
+}
+
+function PdfStudioIllustration() {
+  return (
+    <div className="relative flex h-full w-full items-center justify-center" aria-hidden="true">
+      <div className="absolute -rotate-6 rounded-lg border border-slate-200 bg-white p-2.5 shadow-sm dark:border-slate-700 dark:bg-surface-dark">
+        <span className="text-[9px] font-bold text-rose-500">PDF</span>
+        <MiniDocLines className="mt-2 w-11" />
+      </div>
+      <div className="absolute rotate-6 translate-x-5 rounded-lg border border-slate-200 bg-white p-2.5 shadow-sm dark:border-slate-700 dark:bg-surface-dark">
+        <span className="text-[9px] font-bold text-rose-500">PDF</span>
+        <MiniDocLines className="mt-2 w-11" />
+      </div>
+      <div className="relative z-10 scale-110 rounded-lg border-2 border-mirai-500 bg-white p-2.5 shadow-md dark:bg-surface-dark">
+        <span className="text-[9px] font-bold text-rose-500">PDF</span>
+        <MiniDocLines className="mt-2 w-11" />
+      </div>
+    </div>
+  );
+}
+
+function PasFotoIllustration() {
+  return (
+    <div className="rounded-lg bg-white p-2.5 shadow-sm dark:bg-surface-dark" aria-hidden="true">
+      <div className="grid grid-cols-3 gap-1.5">
+        {Array.from({ length: 6 }).map((_, index) => (
+          <div
+            key={index}
+            className={`flex h-11 w-8 flex-col items-center justify-end rounded-sm ${
+              index < 3 ? 'bg-rose-500' : 'bg-sky-500'
+            }`}
           >
-            <span>Mulai Pilih Alat</span>
-            <ChevronDown className="w-4 h-4" aria-hidden="true" />
-          </a>
-          <Link
-            href="/pdf-studio"
-            className={buttonVariants({
-              variant: 'outline',
-              size: 'lg',
-              className: 'w-full sm:w-auto px-6',
-            })}
-          >
-            Buka PDF Studio
-          </Link>
+            <div className="h-3.5 w-3.5 rounded-full bg-white/85" />
+            <div className="mt-0.5 h-3 w-6 rounded-t-full bg-white/85" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CardIllustration({ type }: { type: WorkspaceCardData['illustration'] }) {
+  if (type === 'konversi') return <KonversiIllustration />;
+  if (type === 'pdf') return <PdfStudioIllustration />;
+  return <PasFotoIllustration />;
+}
+
+export default function HomePage() {
+  return (
+    <main id="top" className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6">
+      {/* SPLIT HERO */}
+      <section className="grid grid-cols-1 items-center gap-10 pb-12 pt-6 sm:pb-16 sm:pt-10 lg:grid-cols-12 lg:gap-12">
+        <div className="overflow-hidden lg:col-span-6">
+          <p className="text-xs font-semibold tracking-wide text-mirai-600 dark:text-mirai-200">
+            3 Workspace Terpadu • Cepat, Gratis &amp; Tanpa Ribet
+          </p>
+
+          <h1 className="mt-4 text-3xl font-extrabold leading-[1.15] tracking-tight text-slate-900 dark:text-white sm:text-5xl">
+            Semua Alat Dokumen &amp; Pas Foto,{' '}
+            <span className="text-mirai-500">Dalam Satu Saku</span>
+          </h1>
+
+          <p className="mt-4 max-w-lg text-sm leading-relaxed text-slate-500 dark:text-slate-400 sm:text-base">
+            Tidak perlu berpindah puluhan halaman. Konversi format file, kelola dokumen PDF
+            secara menyeluruh, hingga buat pas foto A4 siap cetak langsung dari browser Anda.
+          </p>
+
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <a
+              href="#daftar-alat"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-mirai-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-mirai-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40 focus-visible:ring-offset-2"
+            >
+              <span>Mulai Pilih Alat</span>
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            </a>
+            <Link
+              href="/pdf-studio"
+              className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40 dark:border-slate-700 dark:bg-surface-dark dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              Buka PDF Studio
+            </Link>
+          </div>
+        </div>
+
+        <div className="lg:col-span-6">
+          <PocketHeroIllustration />
         </div>
       </section>
 
-      {/* 3 MAIN WORKSPACE CARDS */}
-      <section id="pilih-alat" className="pb-14 sm:pb-20 scroll-mt-24">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
-          {WORKSPACES.map((workspace) => {
-            const Icon = workspace.icon;
-            return (
-              <Link
-                key={workspace.href}
-                href={workspace.href}
-                className="group bg-white dark:bg-surface-dark border border-slate-200/80 dark:border-slate-800 hover:border-mirai-200 dark:hover:border-mirai-500/50 rounded-2xl p-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:shadow-md transition-all flex flex-col justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-5">
-                    <div className="w-12 h-12 rounded-2xl bg-mirai-50 dark:bg-mirai-500/15 text-mirai-600 dark:text-mirai-200 flex items-center justify-center group-hover:scale-105 transition-transform">
-                      <Icon className="w-6 h-6" aria-hidden="true" />
-                    </div>
-                    <Badge variant={workspace.badgeVariant}>{workspace.badge}</Badge>
-                  </div>
+      {/* FITUR */}
+      <section id="daftar-alat" className="scroll-mt-24 pb-4">
+        <h2 className="mb-6 text-xl font-bold text-slate-900 dark:text-white sm:text-2xl">
+          Pilih alat yang Anda butuhkan
+        </h2>
 
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2 group-hover:text-mirai-600 dark:group-hover:text-mirai-200 transition-colors">
-                    {workspace.title}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed mb-5">
-                    {workspace.description}
-                  </p>
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3 sm:gap-6">
+          {WORKSPACES.map((workspace) => (
+            <Link
+              key={workspace.href}
+              href={workspace.href}
+              className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white transition-all hover:border-mirai-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40 dark:border-slate-800 dark:bg-surface-dark dark:hover:border-mirai-500/50"
+            >
+              <div className="flex h-40 items-center justify-center border-b border-slate-100 bg-mirai-50/70 p-5 dark:border-slate-800/80 dark:bg-canvas-dark/60">
+                <CardIllustration type={workspace.illustration} />
+              </div>
 
-                  <div className="flex flex-wrap gap-1.5 mb-6">
-                    {workspace.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="px-2.5 py-1 rounded-lg bg-slate-100/80 dark:bg-canvas-dark text-[11px] font-medium text-slate-600 dark:text-slate-300"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
+              <div className="flex flex-1 flex-col p-5 sm:p-6">
+                <h3 className="text-lg font-bold text-slate-900 transition-colors group-hover:text-mirai-600 dark:text-white dark:group-hover:text-mirai-200">
+                  {workspace.title}
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400 sm:text-sm">
+                  {workspace.description}
+                </p>
+
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {workspace.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                    >
+                      {tag}
+                    </span>
+                  ))}
                 </div>
 
-                <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-semibold text-mirai-600 dark:text-mirai-200">
+                <div className="mt-auto flex items-center justify-between pt-5 text-sm font-semibold text-mirai-600 dark:text-mirai-200">
                   <span>{workspace.action}</span>
                   <ArrowRight
-                    className="w-4 h-4 transition-transform group-hover:translate-x-1"
+                    className="h-4 w-4 transition-transform group-hover:translate-x-1"
                     aria-hidden="true"
                   />
                 </div>
-              </Link>
-            );
-          })}
+              </div>
+            </Link>
+          ))}
         </div>
       </section>
 
-      {/* HIGHLIGHTS */}
-      <section className="pb-16 sm:pb-20">
-        <div className="bg-white dark:bg-surface-dark border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
-            {HIGHLIGHTS.map((highlight) => {
-              const Icon = highlight.icon;
-              return (
-                <div key={highlight.title} className="flex items-start gap-3.5">
-                  <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${highlight.iconClassName}`}
-                  >
-                    <Icon className="w-5 h-5" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-1">
-                      {highlight.title}
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                      {highlight.description}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
+      {/* KEUNGGULAN */}
+      <section className="mt-14 grid grid-cols-1 gap-8 border-t border-slate-200/80 pb-16 pt-8 dark:border-slate-800/80 md:grid-cols-3 sm:pb-20">
+        {HIGHLIGHTS.map((highlight) => (
+          <div key={highlight.title}>
+            <h3 className="mb-1.5 text-sm font-bold text-slate-900 dark:text-white">
+              {highlight.title}
+            </h3>
+            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400 sm:text-sm">
+              {highlight.description}
+            </p>
           </div>
-        </div>
+        ))}
       </section>
     </main>
   );

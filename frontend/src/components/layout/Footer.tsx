@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { Lock } from 'lucide-react';
 import { LEGAL_LINKS, NAV_LINKS } from '@/lib/navigation';
 
 const footerLinkClass =
@@ -34,10 +33,6 @@ export function Footer() {
               Alat pengolah dokumen praktis, cepat, dan aman langsung dari browser. Tanpa ribet,
               tanpa menyimpan berkas Anda.
             </p>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/20 px-2.5 py-1 rounded-full mt-4">
-              <Lock className="w-3 h-3" aria-hidden="true" />
-              Privasi Terjaga • Hapus Otomatis
-            </span>
           </div>
 
           <div className="lg:col-span-3 sm:col-span-1">
