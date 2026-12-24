@@ -32,9 +32,22 @@ export function Navbar() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <Link
           href="/"
-          className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40 rounded-lg"
+          className="inline-flex items-center shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40"
         >
-          Saku<span className="text-mirai-500">Berkas</span>
+          <img
+            src="/logo-light.png"
+            alt="SakuBerkas"
+            width={4370}
+            height={832}
+            className="h-8 sm:h-9 w-auto dark:hidden"
+          />
+          <img
+            src="/logo-dark.png"
+            alt="SakuBerkas"
+            width={4468}
+            height={896}
+            className="h-8 sm:h-9 w-auto hidden dark:block"
+          />
         </Link>
 
         <nav aria-label="Navigasi utama" className="hidden md:flex items-center gap-1.5">
