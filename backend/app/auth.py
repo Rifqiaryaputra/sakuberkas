@@ -188,6 +188,62 @@ async def enforce_request_limits(
     return AuthContext(api_key=None, client_ip=client_ip, via_api_key=False)
 
 
+def rate_limit_scope(auth: AuthContext) -> str:
+    return f"key:{auth.api_key.id}" if auth.api_key else f"ip:{auth.client_ip}"
+
+
+async def enforce_upload_limits(
+    state: StateDep,
+    redis: RedisDep,
+    auth: AuthContext = Depends(enforce_request_limits),
+) -> AuthContext:
+    """Extra strict per-minute budget for all file-upload endpoints."""
+
+    settings = state.settings
+    allowed, _remaining = await sliding_window_hit(
+        redis,
+        f"sakuberkas:ratelimit:upload:{rate_limit_scope(auth)}",
+        settings.upload_rate_limit_per_min,
+        60,
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                "Batas unggah tercapai "
+                f"({settings.upload_rate_limit_per_min} unggahan/menit). Coba lagi sebentar."
+            ),
+            headers={"Retry-After": "60", "X-RateLimit-Remaining": "0"},
+        )
+    return auth
+
+
+async def enforce_rembg_limits(
+    state: StateDep,
+    redis: RedisDep,
+    auth: AuthContext = Depends(enforce_upload_limits),
+) -> AuthContext:
+    """Upload limits plus a tighter hourly budget for background removal."""
+
+    settings = state.settings
+    allowed, _remaining = await sliding_window_hit(
+        redis,
+        f"sakuberkas:ratelimit:rembg:{rate_limit_scope(auth)}",
+        settings.rembg_rate_limit_per_hour,
+        3600,
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                "Batas hapus latar tercapai "
+                f"({settings.rembg_rate_limit_per_hour} permintaan/jam). Coba lagi nanti."
+            ),
+            headers={"Retry-After": "3600", "X-RateLimit-Remaining": "0"},
+        )
+    return auth
+
+
 async def require_api_key(
     request: Request,
     session: SessionDep,

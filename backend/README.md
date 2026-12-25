@@ -36,7 +36,14 @@ uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
 uv run arq app.worker.WorkerSettings
 ```
 
-Dokumentasi interaktif: <http://127.0.0.1:8000/docs> (OpenAPI di `/openapi.json`).
+Dokumentasi interaktif: <http://127.0.0.1:8000/docs> dan `/redoc` (OpenAPI di
+`/openapi.json`). Nonaktifkan lewat env `SAKUBERKAS_DOCS_ENABLED=false` dan
+`SAKUBERKAS_REDOC_ENABLED=false` (mis. di production).
+
+Upload divalidasi ekstensi **dan magic bytes** (PDF, gambar, OOXML, OLE) sebelum
+masuk antrean. Rate limit tambahan: unggahan `10/menit`, hapus latar
+`10/jam`, AI Gemini `5/menit` + `10/jam` per API key/IP. `SAKUBERKAS_ENVIRONMENT=production`
+menolak `SAKUBERKAS_CORS_ORIGINS` berisi `*` saat startup.
 
 ## API Key
 

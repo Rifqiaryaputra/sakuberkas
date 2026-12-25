@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -59,6 +59,8 @@ class Settings(BaseSettings):
     api_rate_limit_per_min: int = 30
     api_monthly_quota: int = 500
     public_rate_limit_per_hour: int = 15
+    upload_rate_limit_per_min: int = 10
+    rembg_rate_limit_per_hour: int = 10
 
     # Public web protection
     turnstile_secret: str | None = None
@@ -92,7 +94,8 @@ class Settings(BaseSettings):
     )
     ai_max_input_chars: int = 18_000
     ai_timeout_seconds: float = 60.0
-    ai_rate_limit_per_hour: int = 20
+    ai_rate_limit_per_min: int = 5
+    ai_rate_limit_per_hour: int = 10
 
     # Background removal (rembg/onnxruntime, runs in ARQ worker)
     rembg_model: str = Field(
@@ -101,8 +104,26 @@ class Settings(BaseSettings):
     )
     rembg_max_pixels: int = 4_000_000
 
+    # Interactive API docs. Disable both in production via env:
+    # SAKUBERKAS_DOCS_ENABLED=false and SAKUBERKAS_REDOC_ENABLED=false.
+    docs_enabled: bool = True
+    redoc_enabled: bool = True
+
     # Logging
     log_level: str = "INFO"
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.strip().lower() in {"production", "prod"}
+
+    @model_validator(mode="after")
+    def _reject_wildcard_cors_in_production(self) -> Settings:
+        if self.is_production and any(origin.strip() == "*" for origin in self.cors_origins):
+            raise ValueError(
+                "Wildcard CORS origin '*' tidak boleh dipakai saat environment production. "
+                "Isi SAKUBERKAS_CORS_ORIGINS dengan origin frontend yang eksplisit."
+            )
+        return self
 
     @property
     def max_upload_mb(self) -> int:

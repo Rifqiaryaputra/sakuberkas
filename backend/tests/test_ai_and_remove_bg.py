@@ -5,7 +5,6 @@ from __future__ import annotations
 import sys
 import types
 
-import pytest
 from PIL import Image
 
 import app.api as api_module

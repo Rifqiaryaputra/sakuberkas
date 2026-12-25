@@ -46,6 +46,7 @@ def _run(command: list[str], timeout: int) -> subprocess.CompletedProcess[str]:
             text=True,
             timeout=timeout,
             check=False,
+            shell=False,
         )
     except FileNotFoundError as exc:
         raise ProcessingError(f"Binary not found: {command[0]}") from exc

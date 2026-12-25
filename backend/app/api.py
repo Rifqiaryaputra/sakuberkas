@@ -8,11 +8,18 @@ import re
 import secrets
 
 import httpx
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlmodel import Session
 
-from app.auth import AuthContext, enforce_request_limits, require_job_access
+from app.auth import (
+    AuthContext,
+    enforce_rembg_limits,
+    enforce_request_limits,
+    enforce_upload_limits,
+    rate_limit_scope,
+    require_job_access,
+)
 from app.db import Job, UsageLog, utcnow
 from app.deps import RedisDep, SessionDep, StateDep
 from app.formats import (
@@ -21,6 +28,7 @@ from app.formats import (
     PDF_TOOL_OPERATIONS,
     compression_supported,
     is_conversion_allowed,
+    magic_bytes_match,
     normalize_level,
     normalize_target,
     pdf_tool_supported,
@@ -126,6 +134,26 @@ async def _save_upload(upload: UploadFile, destination, max_bytes: int) -> int:
     return total
 
 
+def _verify_upload_magic(destination, extension: str) -> None:
+    """Reject files whose bytes do not match the claimed extension."""
+
+    try:
+        with destination.open("rb") as source:
+            header = source.read(16)
+    except OSError as exc:  # pragma: no cover - IO failure
+        destination.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail="Gagal membaca file unggahan.") from exc
+    if not magic_bytes_match(extension, header):
+        destination.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=(
+                f"Konten file tidak sesuai dengan ekstensi {extension}. "
+                "Pastikan file asli dan tidak rusak."
+            ),
+        )
+
+
 def _record_usage(
     session: Session,
     auth: AuthContext,
@@ -203,7 +231,7 @@ async def _accept_job(
 async def convert_endpoint(
     file: UploadFile = File(..., description="File yang akan dikonversi (maks 50 MB)"),
     target: str = Form(..., description="Format tujuan: pdf, docx, xlsx, jpg, png, md"),
-    auth: AuthContext = Depends(enforce_request_limits),
+    auth: AuthContext = Depends(enforce_upload_limits),
     state: StateDep = None,  # type: ignore[assignment]
     session: SessionDep = None,  # type: ignore[assignment]
     redis: RedisDep = None,  # type: ignore[assignment]
@@ -227,6 +255,7 @@ async def convert_endpoint(
     ensure_job_dirs(paths)
     destination = input_path_with_ext(paths, original_name)
     size = await _save_upload(file, destination, settings.max_upload_bytes)
+    _verify_upload_magic(destination, extension)
 
     job = Job(
         id=job_id,
@@ -258,7 +287,7 @@ async def convert_endpoint(
 async def compress_endpoint(
     file: UploadFile = File(..., description="File PDF atau Office (maks 50 MB)"),
     level: str = Form("medium", description="Level kompresi: light, medium, maximum"),
-    auth: AuthContext = Depends(enforce_request_limits),
+    auth: AuthContext = Depends(enforce_upload_limits),
     state: StateDep = None,  # type: ignore[assignment]
     session: SessionDep = None,  # type: ignore[assignment]
     redis: RedisDep = None,  # type: ignore[assignment]
@@ -288,6 +317,7 @@ async def compress_endpoint(
     ensure_job_dirs(paths)
     destination = input_path_with_ext(paths, original_name)
     size = await _save_upload(file, destination, settings.max_upload_bytes)
+    _verify_upload_magic(destination, extension)
 
     job = Job(
         id=job_id,
@@ -321,7 +351,7 @@ async def pdf_tool_endpoint(
     operation: str = Form(..., description="Operasi: protect, unlock, ocr, repair"),
     password: str | None = Form(default=None, description="Password untuk protect/unlock"),
     language: str | None = Form(default=None, description="Bahasa OCR, default ind+eng"),
-    auth: AuthContext = Depends(enforce_request_limits),
+    auth: AuthContext = Depends(enforce_upload_limits),
     state: StateDep = None,  # type: ignore[assignment]
     session: SessionDep = None,  # type: ignore[assignment]
     redis: RedisDep = None,  # type: ignore[assignment]
@@ -356,6 +386,7 @@ async def pdf_tool_endpoint(
     ensure_job_dirs(paths)
     destination = input_path_with_ext(paths, original_name)
     size = await _save_upload(file, destination, settings.max_upload_bytes)
+    _verify_upload_magic(destination, extension)
     if normalized_operation in {"protect", "unlock"} and password:
         write_job_password(paths, password)
 
@@ -409,7 +440,22 @@ def _validate_ai_text(text: str, settings) -> str:
 
 
 async def _enforce_ai_rate_limit(redis, auth: AuthContext, settings) -> None:
-    scope = f"key:{auth.api_key.id}" if auth.api_key else f"ip:{auth.client_ip}"
+    scope = rate_limit_scope(auth)
+    minute_allowed, _ = await sliding_window_hit(
+        redis,
+        f"sakuberkas:ratelimit:ai:minute:{scope}",
+        settings.ai_rate_limit_per_min,
+        60,
+    )
+    if not minute_allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                "Batas permintaan AI per menit tercapai "
+                f"({settings.ai_rate_limit_per_min} permintaan/menit). Coba lagi sebentar."
+            ),
+            headers={"Retry-After": "60", "X-RateLimit-Remaining": "0"},
+        )
     allowed, _remaining = await sliding_window_hit(
         redis,
         f"sakuberkas:ratelimit:ai:{scope}",
@@ -423,7 +469,7 @@ async def _enforce_ai_rate_limit(redis, auth: AuthContext, settings) -> None:
                 "Batas permintaan AI tercapai "
                 f"({settings.ai_rate_limit_per_hour} permintaan/jam). Coba lagi nanti."
             ),
-            headers={"Retry-After": "3600"},
+            headers={"Retry-After": "3600", "X-RateLimit-Remaining": "0"},
         )
 
 
@@ -529,7 +575,11 @@ async def ai_summarize_endpoint(
     )
 
 
-@router.post("/ai/translate", response_model=AiResponse, summary="Terjemahkan teks PDF via Gemini AI")
+@router.post(
+    "/ai/translate",
+    response_model=AiResponse,
+    summary="Terjemahkan teks PDF via Gemini AI",
+)
 async def ai_translate_endpoint(
     payload: AiTranslateRequest,
     auth: AuthContext = Depends(enforce_request_limits),
@@ -565,7 +615,7 @@ async def pdf_ai_endpoint(
 )
 async def remove_bg_endpoint(
     file: UploadFile = File(..., description="File gambar JPG/PNG/WebP (maks 50 MB)"),
-    auth: AuthContext = Depends(enforce_request_limits),
+    auth: AuthContext = Depends(enforce_rembg_limits),
     state: StateDep = None,  # type: ignore[assignment]
     session: SessionDep = None,  # type: ignore[assignment]
     redis: RedisDep = None,  # type: ignore[assignment]
@@ -584,6 +634,7 @@ async def remove_bg_endpoint(
     ensure_job_dirs(paths)
     destination = input_path_with_ext(paths, original_name)
     size = await _save_upload(file, destination, settings.max_upload_bytes)
+    _verify_upload_magic(destination, extension)
 
     job = Job(
         id=job_id,

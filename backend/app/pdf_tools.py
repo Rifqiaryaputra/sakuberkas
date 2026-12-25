@@ -153,6 +153,7 @@ def ocr_pdf(
                 timeout=timeout,
                 check=False,
                 cwd=str(workdir),
+                shell=False,
             )
         except FileNotFoundError as exc:
             raise ProcessingError("OCRmyPDF tidak tersedia di server") from exc

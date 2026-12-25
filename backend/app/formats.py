@@ -110,6 +110,29 @@ def compression_supported(extension: str) -> bool:
 # PDF Studio "Optimasi & Keamanan" operations that run on the backend.
 PDF_TOOL_OPERATIONS = ("protect", "unlock", "ocr", "repair")
 
+# Magic-byte signatures checked right after the upload is streamed to disk.
+_ZIP_MAGIC = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
+_OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+
+
+def magic_bytes_match(extension: str, header: bytes) -> bool:
+    """Return True when ``header`` matches the real file signature of ``extension``."""
+
+    ext = normalize_extension(extension)
+    if ext == ".pdf":
+        return header.startswith(b"%PDF-")
+    if ext in {".jpg", ".jpeg"}:
+        return header.startswith(b"\xff\xd8\xff")
+    if ext == ".png":
+        return header.startswith(b"\x89PNG\r\n\x1a\n")
+    if ext == ".webp":
+        return len(header) >= 12 and header[:4] == b"RIFF" and header[8:12] == b"WEBP"
+    if ext in OFFICE_EXTENSIONS:
+        return header.startswith(_ZIP_MAGIC)
+    if ext in OFFICE_LEGACY_EXTENSIONS:
+        return header.startswith(_OLE_MAGIC)
+    return False
+
 
 def pdf_tool_supported(extension: str) -> bool:
     return normalize_extension(extension) in PDF_EXTENSIONS
