@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import Link from 'next/link';
 import {
   ArrowLeftRight,
   Check,
@@ -27,6 +28,7 @@ import {
   PenLine,
   Pencil,
   RotateCw,
+  ScanLine,
   ScanText,
   ShieldCheck,
   Sparkles,
@@ -1417,7 +1419,7 @@ export function PdfStudioWorkspace() {
                 </Button>
               </div>
             ) : pages.length === 0 ? (
-              <div className="flex min-h-[320px] items-center justify-center">
+              <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 w-full">
                 <Dropzone
                   inputId="pdf-studio-dropzone-input"
                   accept=".pdf,application/pdf"
@@ -1429,6 +1431,13 @@ export function PdfStudioWorkspace() {
                   description="Klik atau seret file PDF ke sini (maks. 50 MB)"
                   className="w-full py-9"
                 />
+                <Link
+                  href="/scan-dokumen"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-mirai-600 dark:text-mirai-200 hover:bg-mirai-50 dark:hover:bg-mirai-500/15 transition-colors"
+                >
+                  <ScanLine className="w-3.5 h-3.5" aria-hidden="true" />
+                  Scan Dokumen
+                </Link>
               </div>
             ) : (
               <>

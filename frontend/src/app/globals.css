@@ -204,3 +204,47 @@ body.overflow-x-hidden {
 @media (prefers-reduced-motion: reduce) {
   .animate-nudge { animation: none; }
 }
+
+/* Scan Dokumen: mode kamera penuh */
+body.scanner-camera-open {
+  overflow: hidden;
+}
+body.scanner-camera-open header,
+body.scanner-camera-open footer {
+  display: none;
+}
+
+@keyframes shutterFlash {
+  0% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+.shutter-flash {
+  animation: shutterFlash 0.26s ease-out forwards;
+}
+
+@keyframes focusPulse {
+  0% { transform: scale(1.35); opacity: 0.25; }
+  35% { transform: scale(0.95); opacity: 1; }
+  100% { transform: scale(1); opacity: 0.9; }
+}
+.focus-reticle-active {
+  animation: focusPulse 0.35s ease-out forwards;
+}
+
+@keyframes scanProgress {
+  0% { transform: scaleX(0); }
+  50% { transform: scaleX(0.75); }
+  100% { transform: scaleX(1); }
+}
+.scan-progress-bar {
+  animation: scanProgress 1.8s ease-in-out infinite;
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shutter-flash,
+  .focus-reticle-active,
+  .scan-progress-bar {
+    animation: none;
+  }
+}

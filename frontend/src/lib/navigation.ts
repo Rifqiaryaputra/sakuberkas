@@ -2,6 +2,7 @@ export const NAV_LINKS = [
   { href: '/konversi-dokumen', label: 'Konversi Dokumen' },
   { href: '/pdf-studio', label: 'PDF Studio' },
   { href: '/pas-foto', label: 'Generator Pas Foto' },
+  { href: '/scan-dokumen', label: 'Scan Dokumen' },
 ] as const;
 
 export const LEGAL_LINKS = [

@@ -50,7 +50,7 @@ export function Navbar() {
           />
         </Link>
 
-        <nav aria-label="Navigasi utama" className="hidden md:flex items-center gap-1.5">
+        <nav aria-label="Navigasi utama" className="hidden md:flex items-center gap-0.5 xl:gap-1.5">
           {NAV_LINKS.map((link) => {
             const active = isActiveRoute(pathname, link.href);
             return (
@@ -59,7 +59,7 @@ export function Navbar() {
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'px-3.5 py-2 rounded-xl text-sm font-medium transition-colors',
+                  'px-2 xl:px-3.5 py-2 rounded-xl text-xs xl:text-sm font-medium whitespace-nowrap transition-colors',
                   active
                     ? 'bg-mirai-50 text-mirai-600 dark:bg-mirai-500/15 dark:text-mirai-200'
                     : 'text-slate-600 dark:text-slate-300 hover:text-mirai-600 dark:hover:text-mirai-200 hover:bg-mirai-50/70 dark:hover:bg-mirai-500/15',
