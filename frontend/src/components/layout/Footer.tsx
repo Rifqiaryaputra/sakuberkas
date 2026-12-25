@@ -58,6 +58,11 @@ export function Footer() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <Link href="/faq" className={footerLinkClass}>
+                  FAQ
+                </Link>
+              </li>
             </ul>
           </div>
         </div>
