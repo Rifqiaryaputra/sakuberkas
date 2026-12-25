@@ -68,7 +68,7 @@ export function drawWatermarkOnCanvas(
       textWidth = ctx.measureText(text).width;
     }
     const stepX = Math.max(textWidth + fontSize * 1.6, fontSize * 6);
-    const stepY = Math.max(fontSize * 3.2, 28);
+    const stepY = Math.max(fontSize * 3.2, 28, Math.round(textWidth * 0.16));
 
     ctx.translate(width / 2, height / 2);
     ctx.rotate((-30 * Math.PI) / 180);

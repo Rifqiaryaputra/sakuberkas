@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FilenameInput } from '@/components/ui/FilenameInput';
+import { Modal } from '@/components/ui/Modal';
 import { Toggle } from '@/components/ui/Toggle';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
@@ -165,26 +166,38 @@ function EditPreviewCanvas({
   rotation,
   filter,
   watermark,
+  pageSize,
+  orientation,
+  outputFormat,
 }: {
   page: ScannedPage;
   rotation: number;
   filter: ScanFilter;
   watermark: WatermarkSettings;
+  pageSize: PaperSizeKey;
+  orientation: OrientationMode;
+  outputFormat: OutputFormat;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    const rendered = renderProcessedPage(
-      { croppedCanvas: page.croppedCanvas, rotation, filter, watermark },
-      1000,
-    );
+    const pageItem = {
+      croppedCanvas: page.croppedCanvas,
+      rotation,
+      filter,
+      watermark,
+    };
+    const usePaperSheet = outputFormat === 'pdf' && pageSize !== 'fit';
+    const rendered = usePaperSheet
+      ? renderPageSheetPreview(pageItem, pageSize, orientation, 1000)
+      : renderProcessedPage(pageItem, 1000);
     const canvas = canvasRef.current;
     if (!canvas) return;
     canvas.width = rendered.width;
     canvas.height = rendered.height;
     const ctx = canvas.getContext('2d');
     if (ctx) ctx.drawImage(rendered, 0, 0);
-  }, [page, rotation, filter, watermark]);
+  }, [page, rotation, filter, watermark, pageSize, orientation, outputFormat]);
 
   return (
     <canvas
@@ -217,6 +230,7 @@ export function ScannerWorkspace() {
 
   const [editIndex, setEditIndex] = useState<number | null>(null);
   const [draft, setDraft] = useState<EditDraft | null>(null);
+  const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(null);
 
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
@@ -441,6 +455,12 @@ export function ScannerWorkspace() {
 
   function deletePage(index: number) {
     setPages((previous) => previous.filter((_, i) => i !== index));
+  }
+
+  function confirmDeletePage() {
+    if (pendingDeleteIndex === null) return;
+    deletePage(pendingDeleteIndex);
+    setPendingDeleteIndex(null);
   }
 
   function movePage(from: number, to: number) {
@@ -945,7 +965,7 @@ export function ScannerWorkspace() {
                                 type="button"
                                 title="Hapus halaman"
                                 aria-label={`Hapus halaman ${index + 1}`}
-                                onClick={() => deletePage(index)}
+                                onClick={() => setPendingDeleteIndex(index)}
                                 className={cn(
                                   'inline-flex items-center justify-center rounded-lg hover:bg-rose-500/30 hover:text-rose-200 active:bg-rose-500/40 transition-colors',
                                   isCompactCard
@@ -1209,11 +1229,11 @@ export function ScannerWorkspace() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="scan-edit-title"
-          className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/60 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
           onClick={closeEditModal}
         >
           <div
-            className="relative flex h-[92dvh] max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-slate-200/80 bg-white shadow-2xl dark:border-slate-800 dark:bg-surface-dark sm:h-[86dvh] sm:max-h-[740px] sm:max-w-2xl sm:rounded-2xl"
+            className="relative flex h-auto max-h-[85dvh] w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl dark:border-slate-800 dark:bg-surface-dark sm:max-w-2xl"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 px-4 py-1 sm:px-5 sm:py-2.5">
@@ -1244,7 +1264,7 @@ export function ScannerWorkspace() {
                 'relative flex shrink-0 items-center justify-center overflow-hidden bg-slate-900 p-3 select-none transition-all duration-200 dark:bg-canvas-dark sm:p-5',
                 draft.watermark.enabled
                   ? 'h-[28dvh] sm:h-[34dvh]'
-                  : 'h-[44dvh] sm:h-[48dvh] sm:max-h-[460px] sm:min-h-[280px]',
+                  : 'h-[40dvh] sm:h-[44dvh] sm:max-h-[460px] sm:min-h-[280px]',
               )}
             >
               <EditPreviewCanvas
@@ -1252,6 +1272,9 @@ export function ScannerWorkspace() {
                 rotation={draft.rotation}
                 filter={draft.filter}
                 watermark={draft.watermark}
+                pageSize={pageSize}
+                orientation={orientation}
+                outputFormat={outputFormat}
               />
             </div>
 
@@ -1505,6 +1528,47 @@ export function ScannerWorkspace() {
           </div>
         </div>
       ) : null}
+
+      <Modal
+        open={pendingDeleteIndex !== null}
+        onClose={() => setPendingDeleteIndex(null)}
+        size="sm"
+        title={
+          pendingDeleteIndex !== null
+            ? `Hapus Halaman ${pendingDeleteIndex + 1}?`
+            : 'Hapus Halaman?'
+        }
+        description="Halaman ini akan dihapus dari hasil pindaian. Tindakan ini tidak dapat dibatalkan."
+      >
+        <div className="space-y-4">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
+              <Trash2 className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <p className="pt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              Pastikan halaman yang dipilih sudah benar sebelum menghapus.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              onClick={() => setPendingDeleteIndex(null)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="md"
+              onClick={confirmDeletePage}
+            >
+              Ya, Hapus
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }
