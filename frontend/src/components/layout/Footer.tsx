@@ -63,6 +63,16 @@ export function Footer() {
                   FAQ
                 </Link>
               </li>
+              <li>
+                <Link href="/tentang" className={footerLinkClass}>
+                  Tentang
+                </Link>
+              </li>
+              <li>
+                <Link href="/kontak" className={footerLinkClass}>
+                  Kontak
+                </Link>
+              </li>
             </ul>
           </div>
         </div>
