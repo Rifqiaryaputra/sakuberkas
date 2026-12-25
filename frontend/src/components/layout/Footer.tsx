@@ -11,9 +11,12 @@ export function Footer() {
   return (
     <footer className="mt-auto border-t border-slate-200/80 dark:border-slate-800/80 bg-white/70 dark:bg-surface-dark/60">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-12">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-5">
-            <Link href="/" className="inline-block">
+        <div className="grid grid-cols-2 lg:grid-cols-12 gap-8">
+          <div className="col-span-2 lg:col-span-4">
+            <Link
+              href="/"
+              className="inline-block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40"
+            >
               <img
                 src="/logo-light.png"
                 alt="SakuBerkas"
@@ -35,7 +38,7 @@ export function Footer() {
             </p>
           </div>
 
-          <div className="lg:col-span-3 sm:col-span-1">
+          <div className="col-span-1 lg:col-span-3">
             <h3 className={columnTitleClass}>Fitur</h3>
             <ul className="space-y-2.5 text-sm text-slate-500 dark:text-slate-400">
               {NAV_LINKS.map((link) => (
@@ -48,16 +51,9 @@ export function Footer() {
             </ul>
           </div>
 
-          <div className="lg:col-span-4 sm:col-span-1">
-            <h3 className={columnTitleClass}>Legal &amp; Privasi</h3>
+          <div className="col-span-1 lg:col-span-2">
+            <h3 className={columnTitleClass}>Informasi</h3>
             <ul className="space-y-2.5 text-sm text-slate-500 dark:text-slate-400">
-              {LEGAL_LINKS.map((link) => (
-                <li key={link.href}>
-                  <Link href={link.href} className={footerLinkClass}>
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
               <li>
                 <Link href="/faq" className={footerLinkClass}>
                   FAQ
@@ -73,6 +69,19 @@ export function Footer() {
                   Kontak
                 </Link>
               </li>
+            </ul>
+          </div>
+
+          <div className="col-span-2 sm:col-span-1 lg:col-span-3">
+            <h3 className={columnTitleClass}>Legal &amp; Privasi</h3>
+            <ul className="space-y-2.5 text-sm text-slate-500 dark:text-slate-400">
+              {LEGAL_LINKS.map((link) => (
+                <li key={link.href}>
+                  <Link href={link.href} className={footerLinkClass}>
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
         </div>

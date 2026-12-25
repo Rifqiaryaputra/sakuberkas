@@ -1350,7 +1350,7 @@ export function PdfStudioWorkspace() {
 
         </div>
 
-        <div className="px-3 sm:px-6 pt-1.5 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1 overflow-x-auto no-scrollbar">
+        <div className="px-3 sm:px-6 pt-1.5 border-b border-slate-100 dark:border-slate-800/80 flex flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain no-scrollbar">
           {TABS.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -1363,7 +1363,7 @@ export function PdfStudioWorkspace() {
                 aria-current={active ? 'page' : undefined}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  'shrink-0 min-h-[44px] px-3.5 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40 rounded-t-lg',
+                  'shrink-0 whitespace-nowrap min-h-[44px] px-3.5 py-2.5 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40 rounded-t-lg',
                   active
                     ? 'border-mirai-500 text-mirai-600 dark:text-mirai-200'
                     : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200',
@@ -1464,7 +1464,7 @@ export function PdfStudioWorkspace() {
                       type="button"
                       id="btn-select-all"
                       onClick={handleSelectAll}
-                      className="shrink-0 h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark hover:border-mirai-300 text-[11px] font-semibold text-mirai-600 dark:text-mirai-200 transition-colors"
+                      className="shrink-0 h-9 min-h-[36px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark hover:border-mirai-300 text-[11px] font-semibold text-mirai-600 dark:text-mirai-200 transition-colors"
                     >
                       <span className="inline-flex items-center gap-1">
                         <Check className="w-3 h-3" aria-hidden="true" />
@@ -1475,7 +1475,7 @@ export function PdfStudioWorkspace() {
                       type="button"
                       id="btn-rotate"
                       onClick={handleRotateSelected}
-                      className="shrink-0 h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 transition-colors"
+                      className="shrink-0 h-9 min-h-[36px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 transition-colors"
                     >
                       <span className="inline-flex items-center gap-1">
                         <RotateCw className="w-3 h-3" aria-hidden="true" />
@@ -1486,7 +1486,7 @@ export function PdfStudioWorkspace() {
                       type="button"
                       id="btn-landscape"
                       onClick={handleToggleLandscape}
-                      className="shrink-0 h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 transition-colors"
+                      className="shrink-0 h-9 min-h-[36px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-dark hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 transition-colors"
                     >
                       <span className="inline-flex items-center gap-1">
                         <ArrowLeftRight className="w-3 h-3" aria-hidden="true" />
@@ -1497,7 +1497,7 @@ export function PdfStudioWorkspace() {
                       type="button"
                       id="btn-delete"
                       onClick={handleDeleteClick}
-                      className="shrink-0 h-9 px-2.5 rounded-lg border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/60 dark:bg-rose-500/10 hover:bg-rose-100/70 text-[11px] font-semibold text-rose-600 dark:text-rose-400 transition-colors"
+                      className="shrink-0 h-9 min-h-[36px] px-2.5 rounded-lg border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/60 dark:bg-rose-500/10 hover:bg-rose-100/70 text-[11px] font-semibold text-rose-600 dark:text-rose-400 transition-colors"
                     >
                       <span className="inline-flex items-center gap-1">
                         <Trash2 className="w-3 h-3" aria-hidden="true" />

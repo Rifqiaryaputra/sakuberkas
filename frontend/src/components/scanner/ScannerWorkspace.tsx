@@ -695,8 +695,19 @@ export function ScannerWorkspace() {
           onChange={handleWorkspaceFileChange}
         />
 
-        <div className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6">
-          <div className="w-full bg-white dark:bg-surface-dark border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden flex flex-col">
+        <div className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 lg:pb-6">
+          <div
+            className={cn(
+              'w-full',
+              step === 'preview' && 'lg:rounded-2xl lg:shadow-xl lg:shadow-slate-900/5',
+            )}
+          >
+          <div
+            className={cn(
+              'w-full bg-white dark:bg-surface-dark border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden flex flex-col',
+              step === 'preview' && 'lg:rounded-b-none lg:border-b-0 lg:shadow-none',
+            )}
+          >
             {step === 'preview' ? (
               <div className="flex flex-col">
                 <h1 className="sr-only">Hasil Pindaian Dokumen</h1>
@@ -861,7 +872,7 @@ export function ScannerWorkspace() {
                 </div>
 
                 {/* Grid halaman */}
-                <div className="p-4 sm:p-6 bg-slate-100/70 dark:bg-canvas-dark/50 min-h-[320px]">
+                <div className="p-4 pb-40 sm:p-6 sm:pb-44 lg:pb-6 bg-slate-100/70 dark:bg-canvas-dark/50 min-h-[320px]">
                   {pages.length === 0 ? (
                     <div className="py-12 flex flex-col items-center justify-center text-center text-slate-500 dark:text-slate-400">
                       <FileText
@@ -1142,11 +1153,11 @@ export function ScannerWorkspace() {
               </div>
             ) : null}
           </div>
-        </div>
 
-        {step === 'preview' ? (
-          <div className="sticky bottom-0 z-30 bg-white/95 dark:bg-surface-dark/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-            <div className="max-w-5xl mx-auto flex flex-col gap-2.5">
+          {step === 'preview' ? (
+            <div className="sticky bottom-0 z-30 -mx-4 sm:-mx-6 lg:static lg:mx-0">
+              <div className="border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-surface-dark/95 backdrop-blur px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:rounded-b-2xl lg:border-x lg:border-b lg:px-6 lg:py-4">
+                <div className="max-w-5xl mx-auto flex flex-col gap-2.5">
               <div className="flex items-center gap-2">
                 <div
                   role="group"
@@ -1219,9 +1230,12 @@ export function ScannerWorkspace() {
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
+                </div>
+              </div>
             </div>
+          ) : null}
           </div>
-        ) : null}
+        </div>
       </main>
 
       {editIndex !== null && draft !== null && pages[editIndex] ? (
@@ -1229,11 +1243,11 @@ export function ScannerWorkspace() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="scan-edit-title"
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-3 sm:p-4 backdrop-blur-sm"
           onClick={closeEditModal}
         >
           <div
-            className="relative flex h-auto max-h-[85dvh] w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl dark:border-slate-800 dark:bg-surface-dark sm:max-w-2xl"
+            className="relative flex h-auto max-h-[88dvh] w-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl dark:border-slate-800 dark:bg-surface-dark sm:max-w-2xl"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 px-4 py-1 sm:px-5 sm:py-2.5">

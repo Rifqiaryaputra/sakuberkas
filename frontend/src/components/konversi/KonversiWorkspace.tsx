@@ -621,7 +621,7 @@ export function KonversiWorkspace() {
   const ToIcon = toVisual.icon;
 
   return (
-    <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-10 pb-12">
+    <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-12">
       <div className="text-center max-w-2xl mx-auto mb-6 sm:mb-8">
         <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-2.5">
           Konversi{' '}
@@ -630,22 +630,22 @@ export function KonversiWorkspace() {
           </span>
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-          Ubah format file PDF, Word, Excel, PowerPoint, hingga Gambar secara bebas seperti Google
-          Translate. Cepat, rapi, dan langsung siap unduh.
+          Ubah format file PDF, Word, Excel, PowerPoint, hingga Gambar secara bebas. Cepat, rapi,
+          dan langsung siap unduh.
         </p>
       </div>
 
       <section className="bg-white dark:bg-surface-dark border border-slate-200/80 dark:border-slate-800 rounded-3xl shadow-[0_4px_24px_rgba(15,23,42,0.04)] overflow-visible">
         {/* Bagian atas: panggung format visual */}
-        <div className="stage-grid relative rounded-t-3xl px-4 sm:px-8 py-8 sm:py-10 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-[#11141c] overflow-visible">
+        <div className="stage-grid relative rounded-t-3xl px-4 sm:px-8 py-5 sm:py-7 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-[#11141c] overflow-visible">
           <div className="pointer-events-none absolute inset-0 rounded-t-3xl overflow-hidden" aria-hidden="true">
             <div className="orbit-ring absolute left-1/2 top-1/2 h-[260px] w-[260px] rounded-full border border-mirai-200/60 dark:border-mirai-500/20 sm:h-[340px] sm:w-[340px]" />
             <div className="orbit-ring absolute left-1/2 top-1/2 h-[380px] w-[380px] rounded-full border border-mirai-200/40 dark:border-mirai-500/10 sm:h-[500px] sm:w-[500px]" />
           </div>
 
-          <div className="relative z-20 max-w-xl mx-auto grid grid-cols-[1fr_auto_1fr] items-center gap-2.5 sm:gap-6">
+          <div className="relative z-20 max-w-xl mx-auto grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4 md:gap-6">
             {/* Kartu kiri: DARI */}
-            <div ref={fromSelectorRef} className="relative z-30">
+            <div ref={fromSelectorRef} className="relative z-30 min-w-0">
               <span className="mb-2 block text-center text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">
                 DARI
               </span>
@@ -689,7 +689,7 @@ export function KonversiWorkspace() {
               </button>
 
               {fromOpen ? (
-                <div className="absolute left-0 top-full z-50 mt-2 w-48 sm:left-1/2 sm:w-52 sm:-translate-x-1/2">
+                <div className="absolute left-0 top-full z-50 mt-2 w-48 max-w-[calc(100vw-2rem)] sm:left-1/2 sm:w-52 sm:-translate-x-1/2">
                   <div
                     role="listbox"
                     aria-label="Pilih format asal"
@@ -761,7 +761,7 @@ export function KonversiWorkspace() {
             </div>
 
             {/* Kartu kanan: KE */}
-            <div ref={toSelectorRef} className="relative z-30">
+            <div ref={toSelectorRef} className="relative z-30 min-w-0">
               <span className="mb-2 block text-center text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">
                 KE
               </span>
@@ -804,7 +804,7 @@ export function KonversiWorkspace() {
               </button>
 
               {toOpen ? (
-                <div className="absolute right-0 top-full z-50 mt-2 w-48 sm:right-auto sm:left-1/2 sm:w-52 sm:-translate-x-1/2">
+                <div className="absolute right-0 top-full z-50 mt-2 w-48 max-w-[calc(100vw-2rem)] sm:right-auto sm:left-1/2 sm:w-52 sm:-translate-x-1/2">
                   <div
                     role="listbox"
                     aria-label="Pilih format tujuan"

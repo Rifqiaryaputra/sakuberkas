@@ -573,7 +573,7 @@ export function ScannerCamera({
   }
 
   return (
-    <section className="fixed inset-0 z-50 h-dvh bg-black text-white flex flex-col select-none overflow-hidden">
+    <section className="fixed inset-0 z-50 h-dvh bg-black text-white flex flex-col select-none overflow-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <input
         ref={fileInputRef}
         type="file"

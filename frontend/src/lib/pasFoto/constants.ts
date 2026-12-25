@@ -83,7 +83,7 @@ export const BACKGROUND_OPTIONS: BackgroundOptionConfig[] = [
   { value: '#db1514', label: 'Merah', swatch: '#db1514' },
   { value: '#0054a6', label: 'Biru', swatch: '#0054a6' },
   { value: '#ffffff', label: 'Putih', swatch: '#ffffff' },
-  { value: 'transparent', label: 'Transparan' },
+  { value: 'transparent', label: 'Hapus' },
   { value: 'custom', label: 'Custom' },
 ];
 

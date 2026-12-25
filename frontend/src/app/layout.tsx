@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     template: '%s — SakuBerkas',
   },
   description:
-    'SakuBerkas menyatukan konversi dokumen, PDF Studio, dan generator pas foto ke dalam 3 ruang kerja yang ringkas, privat, dan nyaman dipakai di HP maupun desktop.',
+    'SakuBerkas menyatukan konversi dokumen, PDF Studio, generator pas foto, dan scan dokumen ke dalam 4 alat utama yang ringkas, privat, dan nyaman dipakai di HP maupun desktop.',
   applicationName: 'SakuBerkas',
   authors: [{ name: 'Rifqi Arya Putra' }],
 };

@@ -691,7 +691,7 @@ export function PasFotoWorkspace() {
                   icon={<Camera className="w-6 h-6" aria-hidden="true" />}
                   title="Pilih Foto Anda"
                   description="Seret ke sini atau klik untuk unggah (JPG, PNG, WebP)"
-                  className="w-full max-w-[300px] aspect-[3/4]"
+                  className="w-full max-w-[240px] sm:max-w-[280px] aspect-[3/4]"
                 />
               ) : (
                 <div className="w-full flex flex-col items-center">
@@ -709,7 +709,7 @@ export function PasFotoWorkspace() {
                     onPointerCancel={handleCropPointerUp}
                     style={{ aspectRatio: `${spec.w} / ${spec.h}` }}
                     className={cn(
-                      'relative w-full max-w-[260px] rounded-xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 shadow-md cursor-grab active:cursor-grabbing select-none touch-none',
+                      'relative w-full max-w-[240px] sm:max-w-[280px] rounded-xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 shadow-md cursor-grab active:cursor-grabbing select-none touch-none',
                       CHECKERBOARD_CLASS,
                       isTransparentBg && 'border-dashed border-mirai-400',
                     )}
@@ -856,7 +856,7 @@ export function PasFotoWorkspace() {
                   </div>
                   <div
                     className={cn(
-                      'grid grid-cols-3 sm:grid-cols-6 gap-2',
+                      'grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2',
                       !originalPhoto && 'opacity-50 pointer-events-none',
                     )}
                   >
@@ -866,14 +866,14 @@ export function PasFotoWorkspace() {
                         <label
                           key={option.value}
                           className={cn(
-                            'relative flex items-center justify-center gap-1.5 min-h-[44px] px-2 border rounded-xl cursor-pointer text-xs font-semibold transition-all bg-white dark:bg-canvas-dark',
+                            'relative flex items-center justify-center gap-1 min-h-[44px] px-1.5 sm:px-2 border rounded-xl cursor-pointer text-xs font-semibold transition-all bg-white dark:bg-canvas-dark',
                             active
                               ? 'border-mirai-500 ring-2 ring-mirai-500/20 text-mirai-700 dark:text-mirai-200'
                               : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-mirai-300',
                           )}
                           title={
                             option.value === 'transparent'
-                              ? 'Hapus latar jadi transparan (PNG)'
+                              ? 'Hapus latar (PNG Transparan)'
                               : option.value === 'custom'
                                 ? 'Pilih warna bebas'
                                 : undefined
@@ -1012,7 +1012,7 @@ export function PasFotoWorkspace() {
                   size="lg"
                   disabled={!hasPhoto || isDownloadingSingle}
                   onClick={downloadSinglePhoto}
-                  className="flex-1"
+                  className="flex-1 min-h-11"
                 >
                   {isDownloadingSingle ? (
                     <LoaderCircle className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -1027,7 +1027,7 @@ export function PasFotoWorkspace() {
                   size="lg"
                   disabled={!hasPhoto}
                   onClick={() => handleStepChange(2)}
-                  className="shrink-0"
+                  className="shrink-0 min-h-11"
                 >
                   <span>Susun ke A4</span>
                   <ArrowRight className="w-3.5 h-3.5 text-mirai-500" aria-hidden="true" />

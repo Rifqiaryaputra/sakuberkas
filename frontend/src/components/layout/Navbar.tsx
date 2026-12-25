@@ -32,7 +32,7 @@ export function Navbar() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <Link
           href="/"
-          className="inline-flex items-center shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40"
+          className="inline-flex items-center shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40"
         >
           <img
             src="/logo-light.png"
@@ -50,7 +50,7 @@ export function Navbar() {
           />
         </Link>
 
-        <nav aria-label="Navigasi utama" className="hidden md:flex items-center gap-0.5 xl:gap-1.5">
+        <nav aria-label="Navigasi utama" className="hidden md:flex items-center gap-1 xl:gap-1.5">
           {NAV_LINKS.map((link) => {
             const active = isActiveRoute(pathname, link.href);
             return (
@@ -59,7 +59,7 @@ export function Navbar() {
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'px-2 xl:px-3.5 py-2 rounded-xl text-xs xl:text-sm font-medium whitespace-nowrap transition-colors',
+                  'px-2.5 xl:px-3.5 py-2 rounded-xl text-xs xl:text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40',
                   active
                     ? 'bg-mirai-50 text-mirai-600 dark:bg-mirai-500/15 dark:text-mirai-200'
                     : 'text-slate-600 dark:text-slate-300 hover:text-mirai-600 dark:hover:text-mirai-200 hover:bg-mirai-50/70 dark:hover:bg-mirai-500/15',
@@ -79,7 +79,7 @@ export function Navbar() {
             aria-label={menuOpen ? 'Tutup Menu' : 'Buka Menu'}
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
-            className="md:hidden w-10 h-10 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-canvas-dark text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40"
+            className="md:hidden w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-canvas-dark text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40"
           >
             {menuOpen ? (
               <X className="w-5 h-5" aria-hidden="true" />
@@ -105,7 +105,7 @@ export function Navbar() {
                 onClick={() => setOpenPath(null)}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors',
+                  'flex min-h-11 items-center justify-between px-3.5 py-3 rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mirai-500/40',
                   active
                     ? 'bg-mirai-50 text-mirai-600 dark:bg-mirai-500/15 dark:text-mirai-200'
                     : 'text-slate-700 dark:text-slate-200 hover:bg-mirai-50 dark:hover:bg-mirai-500/15 hover:text-mirai-600 dark:hover:text-mirai-200',

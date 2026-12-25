@@ -139,24 +139,109 @@ export function SakuHero3D() {
       let startRigScale = 1;
       let endRigScale = 1;
 
+      // Safe area between the bottom of the stage heading and the center card.
+      // Heading uses top-4 below sm and top-10 from sm up.
+      const headingTop = w >= 640 ? 40 : 16;
+      const headingHeight = stageHeading?.offsetHeight || (isSmall ? 58 : 72);
+      const headingBottom = headingTop + headingHeight;
+      const safeGap = isSmall ? 24 : 28;
+      // Reserve room for the 28px hover lift + 5% hover scale on the center card.
+      const hoverLift = 28;
+      const hoverScale = 1.05;
+
       if (isDesktop) {
         startRigX = Math.min(265, w * 0.24);
         startRigY = 12;
-        endRigY = 42;
         startRigScale = 0.94;
-        endRigScale = 1.0;
-      } else {
-        const copyH = heroCopy ? heroCopy.offsetHeight : isSmall ? 260 : 300;
-        const freeTop = copyH + (isSmall ? 14 : 24);
-        const freeBottom = availH - (isSmall ? 44 : 56);
+
+        // Shrink cards on short laptop viewports (e.g. 1366x768 with browser chrome).
+        let desiredScale = 1.0;
+        if (h < 620) desiredScale = 0.84;
+        else if (h < 700) desiredScale = 0.88;
+        else if (h < 780) desiredScale = 0.92;
+
+        // Center card: height 330, top 8 inside a 360px rig, desktop endScale 1.12.
+        const middleScale = 1.12;
+        const denominator = 185 + 165 * middleScale * hoverScale;
+        const maxFitScale =
+          (availH - 8 - headingBottom - safeGap - 7 - hoverLift) / denominator;
+        endRigScale = Math.max(0.76, Math.min(desiredScale, maxFitScale));
+
+        const minCenterY =
+          headingBottom +
+          safeGap +
+          7 +
+          165 * middleScale * hoverScale * endRigScale +
+          hoverLift;
+        const maxCenterY = availH - 8 - 185 * endRigScale;
+        endRigY = clamp(
+          Math.max(42, minCenterY - availH / 2),
+          0,
+          Math.max(0, maxCenterY - availH / 2),
+        );
+      } else if (!isSmall) {
+        // Tablet: use the same safe-area math as desktop with the tablet card scales.
+        const copyH = heroCopy ? heroCopy.offsetHeight : 300;
+        const freeTop = copyH + 24;
+        const freeBottom = availH - 56;
         const freeH = Math.max(120, freeBottom - freeTop);
         const freeCenterY = freeTop + freeH / 2;
 
-        const baseH = isSmall ? 245 : 360;
-        startRigScale = clamp((freeH / baseH) * 0.92, 0.56, isSmall ? 0.92 : 0.86);
-        startRigY = freeCenterY - availH / 2 + (isSmall ? 8 : 12);
-        endRigY = isSmall ? 34 : 38;
-        endRigScale = isSmall ? 0.96 : 0.92;
+        const baseH = 360;
+        startRigScale = clamp((freeH / baseH) * 0.92, 0.56, 0.86);
+        startRigY = freeCenterY - availH / 2 + 12;
+
+        let desiredScale = 0.92;
+        if (h < 620) desiredScale = 0.85;
+        const middleScale = 0.98;
+        const denominator = 185 + 165 * middleScale * hoverScale;
+        const maxFitScale =
+          (availH - 8 - headingBottom - safeGap - 7 - hoverLift) / denominator;
+        endRigScale = Math.max(0.76, Math.min(desiredScale, maxFitScale));
+
+        const minCenterY =
+          headingBottom +
+          safeGap +
+          7 +
+          165 * middleScale * hoverScale * endRigScale +
+          hoverLift;
+        const maxCenterY = availH - 8 - 185 * endRigScale;
+        endRigY = clamp(
+          Math.max(38, minCenterY - availH / 2),
+          0,
+          Math.max(0, maxCenterY - availH / 2),
+        );
+      } else {
+        const copyH = heroCopy ? heroCopy.offsetHeight : 260;
+        const freeTop = copyH + 14;
+        const freeBottom = availH - 44;
+        const freeH = Math.max(120, freeBottom - freeTop);
+        const freeCenterY = freeTop + freeH / 2;
+
+        const baseH = 245;
+        startRigScale = clamp((freeH / baseH) * 0.92, 0.56, 0.92);
+        startRigY = freeCenterY - availH / 2 + 8;
+
+        // Mobile: center card ends above the rig center (mobileTopY is negative).
+        const desiredScale = 0.96;
+        const middleScale = 1.02;
+        const denominator = 122.5 + 84 * middleScale * hoverScale;
+        const maxFitScale =
+          (availH - 8 - headingBottom - safeGap - 26.5 - hoverLift) / denominator;
+        endRigScale = Math.max(0.74, Math.min(desiredScale, maxFitScale));
+
+        const minCenterY =
+          headingBottom +
+          safeGap +
+          26.5 +
+          84 * middleScale * hoverScale * endRigScale +
+          hoverLift;
+        const maxCenterY = availH - 8 - 122.5 * endRigScale;
+        endRigY = clamp(
+          Math.max(34, minCenterY - availH / 2),
+          0,
+          Math.max(0, maxCenterY - availH / 2),
+        );
       }
 
       const rigX = lerp(startRigX, 0, openP);
@@ -379,15 +464,16 @@ export function SakuHero3D() {
             className="relative z-30 w-full lg:w-1/2 pt-4 sm:pt-8 lg:pt-0 text-center lg:text-left will-change-transform"
           >
             <p className="text-xs sm:text-sm font-semibold text-mirai-600 dark:text-mirai-200">
-              3 Workspace Terpadu • Cepat, Gratis &amp; Tanpa Ribet
+              4 Alat Dokumen Terpadu • Cepat, Gratis &amp; Tanpa Ribet
             </p>
             <h1 className="mt-2.5 sm:mt-4 text-[1.75rem] sm:text-5xl font-extrabold tracking-tight leading-[1.12] text-slate-900 dark:text-white">
               Semua Alat Dokumen &amp; Pas Foto,{' '}
               <span className="text-[#4F5FE0] dark:text-mirai-200">Dalam Satu Saku</span>
             </h1>
             <p className="mt-3 sm:mt-5 max-w-lg mx-auto lg:mx-0 text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-400">
-              Tidak perlu berpindah puluhan halaman. Konversi format file, kelola dokumen PDF
-              secara menyeluruh, hingga buat pas foto A4 siap cetak langsung dari browser Anda.
+              Tidak perlu berpindah puluhan halaman. Konversi format file, kelola dokumen PDF,
+              scan dokumen langsung dari kamera HP, hingga buat pas foto A4 siap cetak langsung
+              dari browser Anda.
             </p>
           </div>
 
