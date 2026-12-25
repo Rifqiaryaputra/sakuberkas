@@ -36,6 +36,26 @@ def test_redoc_available_by_default(client):
     assert client.get("/openapi.json").status_code == 200
 
 
+def test_docs_master_switch_also_disables_redoc(settings, redis_client):
+    hidden = settings.model_copy(update={"docs_enabled": False, "redoc_enabled": True})
+    state = create_app_state(hidden, redis_client=redis_client)
+    application = create_app(hidden, state=state)
+    with TestClient(application) as client:
+        assert client.get("/docs").status_code == 404
+        assert client.get("/redoc").status_code == 404
+        assert client.get("/openapi.json").status_code == 404
+
+
+def test_redoc_alone_can_be_disabled(settings, redis_client):
+    no_redoc = settings.model_copy(update={"docs_enabled": True, "redoc_enabled": False})
+    state = create_app_state(no_redoc, redis_client=redis_client)
+    application = create_app(no_redoc, state=state)
+    with TestClient(application) as client:
+        assert client.get("/docs").status_code == 200
+        assert client.get("/redoc").status_code == 404
+        assert client.get("/openapi.json").status_code == 200
+
+
 def test_docs_and_redoc_can_be_disabled(settings, redis_client):
     hidden = settings.model_copy(update={"docs_enabled": False, "redoc_enabled": False})
     state = create_app_state(hidden, redis_client=redis_client)

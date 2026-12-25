@@ -28,15 +28,15 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
             if state is None:
                 await shutdown_app_state(app_state)
 
-    show_openapi = config.docs_enabled or config.redoc_enabled
+    show_docs = config.docs_enabled
     app = FastAPI(
         title=config.app_name,
         version=config.app_version,
         description=API_DESCRIPTION,
         openapi_tags=OPENAPI_TAGS,
-        docs_url="/docs" if config.docs_enabled else None,
-        redoc_url="/redoc" if config.redoc_enabled else None,
-        openapi_url="/openapi.json" if show_openapi else None,
+        docs_url="/docs" if show_docs else None,
+        redoc_url="/redoc" if (show_docs and config.redoc_enabled) else None,
+        openapi_url="/openapi.json" if show_docs else None,
         lifespan=lifespan,
     )
 
@@ -60,7 +60,9 @@ def create_app(settings: Settings | None = None, state: AppState | None = None) 
             "name": config.app_name,
             "version": config.app_version,
             "docs": "/docs" if config.docs_enabled else None,
-            "redoc": "/redoc" if config.redoc_enabled else None,
+            "redoc": (
+                "/redoc" if (config.docs_enabled and config.redoc_enabled) else None
+            ),
         }
 
     return app

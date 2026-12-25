@@ -104,8 +104,9 @@ class Settings(BaseSettings):
     )
     rembg_max_pixels: int = 4_000_000
 
-    # Interactive API docs. Disable both in production via env:
-    # SAKUBERKAS_DOCS_ENABLED=false and SAKUBERKAS_REDOC_ENABLED=false.
+    # Interactive API docs. SAKUBERKAS_DOCS_ENABLED=false is the master switch
+    # (disables /docs, /redoc and /openapi.json); SAKUBERKAS_REDOC_ENABLED=false
+    # hides /redoc alone while /docs stays available.
     docs_enabled: bool = True
     redoc_enabled: bool = True
 

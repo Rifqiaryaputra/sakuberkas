@@ -37,8 +37,8 @@ uv run arq app.worker.WorkerSettings
 ```
 
 Dokumentasi interaktif: <http://127.0.0.1:8000/docs> dan `/redoc` (OpenAPI di
-`/openapi.json`). Nonaktifkan lewat env `SAKUBERKAS_DOCS_ENABLED=false` dan
-`SAKUBERKAS_REDOC_ENABLED=false` (mis. di production).
+`/openapi.json`). Nonaktifkan semuanya lewat `SAKUBERKAS_DOCS_ENABLED=false`
+(master switch); `SAKUBERKAS_REDOC_ENABLED=false` hanya menyembunyikan `/redoc`.
 
 Upload divalidasi ekstensi **dan magic bytes** (PDF, gambar, OOXML, OLE) sebelum
 masuk antrean. Rate limit tambahan: unggahan `10/menit`, hapus latar
