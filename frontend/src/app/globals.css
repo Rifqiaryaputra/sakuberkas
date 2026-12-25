@@ -155,3 +155,52 @@
 .popover-open {
   animation: popIn 0.14s ease-out forwards;
 }
+
+/* Hero 3D Saku Pull-Out Scroll */
+html, body {
+  overflow-x: clip;
+}
+
+/* Override body.overflow-x-hidden dari layout agar sticky tetap bekerja */
+body.overflow-x-hidden {
+  overflow-x: clip;
+}
+
+.pocket-stage {
+  perspective: 1300px;
+  perspective-origin: 50% 48%;
+}
+
+.pocket-rig {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.layer-3d {
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.pocket-shadow {
+  background: radial-gradient(ellipse at center, rgba(79, 95, 224, 0.24) 0%, rgba(79, 95, 224, 0) 70%);
+}
+.dark .pocket-shadow {
+  background: radial-gradient(ellipse at center, rgba(91, 107, 240, 0.35) 0%, rgba(14, 17, 23, 0) 70%);
+}
+
+.doc-card {
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+@keyframes nudgeDown {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(4px); }
+}
+.animate-nudge {
+  animation: nudgeDown 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-nudge { animation: none; }
+}
